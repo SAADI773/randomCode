@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopNest | Login &amp; Sign Up</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;font:14px/1.5 'Manrope',Arial,sans-serif;color:#0c1512;background:radial-gradient(circle at 75% 0,#1fc79a 0,#0b5a44 30%,#020806 65%) #020806}
+button,input{font:inherit}button{cursor:pointer}
+.card{position:relative;width:min(960px,100%);height:660px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 30px 70px #0008}
+.panel,.form{position:absolute;top:0;bottom:0;width:50%;transition:transform .8s cubic-bezier(.7,0,.25,1),opacity .5s,visibility .8s}
+.panel{left:0;z-index:3;padding:10px}
+.green{position:relative;height:100%;border-radius:16px;overflow:hidden;color:#fff;background:radial-gradient(circle at 70% 5%,#22b58f,#0f5c47 55%,#08281f)}
+.info{position:absolute;inset:0;padding:40px 36px;display:flex;flex-direction:column;transition:transform .8s cubic-bezier(.7,0,.25,1),opacity .5s,visibility .8s}
+.logo{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:700}.logo svg{width:28px;height:28px}
+h2{font-size:30px;line-height:1.2;text-transform:uppercase;margin:32px 0 8px}.sub{color:#cde9e0;font-size:13px}
+ul{list-style:none;margin-top:28px}li{display:flex;gap:14px;margin-bottom:18px}
+li i{flex:none;width:44px;height:44px;border-radius:10px;background:#c9f2e4;color:#0b3d2f;display:grid;place-items:center}li svg{width:22px}
+li b,li span{display:block}li span{font-size:12px;color:#c4e2d8}
+.switch{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.switch button{background:none;color:#fff;border:1.5px solid #fff;border-radius:30px;padding:10px 26px;font-weight:700;transition:background .2s,color .2s}.switch button:hover{background:#fff;color:#0b3d2f}
+.to-signup{opacity:0;visibility:hidden;transform:translateX(-60px)}
+.form{right:0;display:flex;flex-direction:column;justify-content:center;padding:30px 44px}
+.signup{right:auto;left:0;opacity:0;visibility:hidden;transform:translateX(30%)}
+.form h1{text-align:center;font-size:27px;line-height:1.25;margin-bottom:22px}
+label{font-weight:700;font-size:12px;margin:10px 0 5px}
+.field{display:flex;background:#f3f4f4;border:1.5px solid transparent;border-radius:10px}.field:focus-within{border-color:#178a6a;background:#fff}
+.field input{flex:1;min-width:0;border:0;background:none;outline:0;padding:11px 14px;font-size:13px}
+.eye{border:0;background:none;padding:0 14px;font-size:12px;color:#51605a}
+.link{background:none;border:0;font-weight:700;text-decoration:underline;font-size:12px;color:inherit}
+.forgot{align-self:flex-start;margin-top:12px}
+.submit{margin-top:22px;padding:13px;border:0;border-radius:30px;background:#0b3d2f;color:#fff;font-weight:700}.submit:hover{background:#12604a}
+.bottom{text-align:center;margin-top:14px;font-size:12px}
+.msg{text-align:center;min-height:20px;margin-top:8px;font-size:12px;font-weight:700;color:#12704f}.msg.error{color:#c22b2b}
+.card.signup-mode .panel{transform:translateX(100%)}
+.card.signup-mode .to-signup{opacity:1;visibility:visible;transform:none}
+.card.signup-mode .to-login{opacity:0;visibility:hidden;transform:translateX(60px)}
+.card.signup-mode .signup{opacity:1;visibility:visible;transform:none}
+.card.signup-mode .login{opacity:0;visibility:hidden;transform:translateX(-30%)}
+/* Phones: the green panel sits on top and the forms slide sideways */
+@media(max-width:760px){
+ body{padding:12px}.card{height:760px}
+ .panel{width:100%;height:190px;bottom:auto}.card.signup-mode .panel{transform:none}
+ .info{padding:20px 22px}.info ul,.info .sub{display:none}h2{font-size:22px;margin-top:14px}
+ .form,.signup{top:190px;left:0;right:0;width:100%;padding:12px 24px}
+ .signup{transform:translateX(100%)}.card.signup-mode .login{transform:translateX(-100%)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="card">
+
+  <!-- Sliding green panel -->
+  <aside class="panel"><div class="green">
+    <div class="info to-login">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4zM8 8V6a4 4 0 0 1 8 0v2"/></svg> ShopNest</div>
+  <h2>Welcome back.</h2><p class="sub">Pick up where you left off and keep your store moving.</p>
+  <ul><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/></svg></i><div><b>Manage your store</b><span>Orders, products and inventory in one place.</span></div></li><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l3 12h11l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></i><div><b>Keep selling</b><span>Payments and deliveries stay connected.</span></div></li><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-5m6 5v-8m6 8V9M3 10l6-5 4 2 7-4m-4 0h4v4"/></svg></i><div><b>Keep growing</b><span>Use tools to find your next opportunity.</span></div></li></ul>
+  <div class="switch"><span>New here?</span><button type="button" data-go="signup">Sign up</button></div>
+</div>
+    <div class="info to-signup">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4zM8 8V6a4 4 0 0 1 8 0v2"/></svg> ShopNest</div>
+  <h2>Start selling.</h2><p class="sub">Create your account and open your store today.</p>
+  <ul><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/></svg></i><div><b>Set up your store</b><span>Add your products in a few steps.</span></div></li><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l3 12h11l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></i><div><b>Take orders</b><span>Sell to customers from one dashboard.</span></div></li><li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-5m6 5v-8m6 8V9M3 10l6-5 4 2 7-4m-4 0h4v4"/></svg></i><div><b>Track progress</b><span>See how your sales change over time.</span></div></li></ul>
+  <div class="switch"><span>Have an account?</span><button type="button" data-go="login">Sign in</button></div>
+</div>
+  </div></aside>
+
+  <!-- Sign up form -->
+  <form class="form signup">
+    <h1>Create your<br>ShopNest account</h1>
+    <label for="name">Full name</label><div class="field"><input id="name" type="text" placeholder="Your name" autocomplete="name" required ></div>
+    <label for="s-email">Email address</label><div class="field"><input id="s-email" type="email" placeholder="you@example.com" autocomplete="email" required ></div>
+    <label for="s-pass">Password</label><div class="field"><input id="s-pass" type="password" placeholder="At least 8 characters" autocomplete="new-password" required minlength="8"><button type="button" class="eye">Show</button></div>
+    <label for="s-confirm">Confirm password</label><div class="field"><input id="s-confirm" type="password" placeholder="Repeat your password" autocomplete="new-password" required ><button type="button" class="eye">Show</button></div>
+    <button class="submit">Create account &nearr;</button>
+    <p class="msg" role="status"></p>
+    <p class="bottom">Already have an account? <button type="button" class="link" data-go="login">Sign in</button></p>
+  </form>
+
+  <!-- Login form -->
+  <form class="form login">
+    <h1>Welcome back to<br>ShopNest</h1>
+    <label for="email">Email address</label><div class="field"><input id="email" type="email" placeholder="you@example.com" autocomplete="username" required ></div>
+    <label for="pass">Password</label><div class="field"><input id="pass" type="password" placeholder="Enter your password" autocomplete="current-password" required ><button type="button" class="eye">Show</button></div>
+    <button type="button" class="link forgot">Forgot password?</button>
+    <button class="submit">Sign in &nearr;</button>
+    <p class="msg" role="status"></p>
+    <p class="bottom">Don't have a ShopNest account? <button type="button" class="link" data-go="signup">Create your account</button></p>
+  </form>
+</main>
+
+<script>
+const card = document.querySelector('.card');
+const $$ = s => document.querySelectorAll(s);
+
+// Slide between login and sign up
+$$('[data-go]').forEach(b => b.onclick = () => {
+  card.classList.toggle('signup-mode', b.dataset.go === 'signup');
+  $$('.msg').forEach(m => m.textContent = '');
+});
+
+// Show / hide password
+$$('.eye').forEach(b => b.onclick = () => {
+  const input = b.previousElementSibling;
+  input.type = input.type === 'password' ? 'text' : 'password';
+  b.textContent = input.type === 'password' ? 'Show' : 'Hide';
+});
+
+function say(form, text, error) {
+  const m = form.querySelector('.msg');
+  m.textContent = text;
+  m.classList.toggle('error', !!error);
+}
+
+// Demo only: nothing is sent or saved. Connect your own backend here.
+$$('.form').forEach(form => form.onsubmit = e => {
+  e.preventDefault();
+  if (form.classList.contains('signup') && form.querySelector('#s-pass').value !== form.querySelector('#s-confirm').value) {
+    return say(form, 'Passwords do not match.', true);
+  }
+  say(form, 'Form looks good. This is a demo, so no account was checked or created.');
+});
+document.querySelector('.forgot').onclick = e => say(e.target.form, 'Password reset is not connected yet.', true);
+</script>
+</body>
+</html>
