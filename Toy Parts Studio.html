@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toy Parts Studio</title>
+<meta name="claude:search" content="A one-page showroom of six 3D toys: race car, motorbike, robot, truck, airplane and train. Slide between them, drag to rotate, and pull each toy apart to see its named parts.">
+<style>
+:root{--bg:#101433;--card:#1b2150;--ink:#f4f5ff;--dim:#aab0da;--c:#ff5d5d}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
+section,header,footer{max-width:960px;margin:0 auto;padding:20px 16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+header{text-align:center;padding-bottom:0}
+h1{margin:0;font-size:clamp(1.8rem,7vw,3rem)}
+h2{margin:0 0 12px;font-size:1.4rem}
+header p{margin:4px 0;color:var(--dim)}
+#stage{position:relative;height:min(58vh,460px);min-height:300px;border-radius:24px;overflow:hidden;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--c) 45%,var(--card)),var(--card) 70%);transition:background .5s}
+#view{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.arrow{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);font-size:1.4rem}
+#prev{left:10px}#next{right:10px}
+#name{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:1.5rem;font-weight:bold;pointer-events:none}
+#explode{position:absolute;bottom:14px;left:50%;translate:-50% 0;padding:10px 24px;border-radius:30px;border:0;background:#ffd45c;color:#1b2150;font-weight:bold;white-space:nowrap}
+#parts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#parts button{padding:7px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:var(--card)}
+#parts button[aria-pressed=true]{background:#ffd45c;color:#1b2150;border-color:#ffd45c}
+#info{color:var(--dim);min-height:3em}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(140px,28%),1fr));gap:12px;perspective:800px}
+#grid button{padding:8px;border-radius:18px;border:2px solid transparent;background:var(--card);transition:transform .3s}
+#grid button:hover{transform:rotateY(10deg) rotateX(6deg) translateY(-4px)}
+#grid button[aria-current=true]{border-color:#ffd45c}
+#grid img{width:100%;aspect-ratio:4/3;display:block;object-fit:contain}
+footer{text-align:center;color:var(--dim)}
+</style>
+<header><h1>🧸 Toy Parts Studio</h1><p>Spin it, take it apart, and see what every piece does.</p></header>
+<section>
+  <div id="stage">
+    <canvas id="view" aria-label="3D toy. Drag to rotate."></canvas>
+    <div id="name"></div>
+    <button class="arrow" id="prev" aria-label="Previous toy">‹</button>
+    <button class="arrow" id="next" aria-label="Next toy">›</button>
+    <button id="explode">🔧 Show Parts</button>
+  </div>
+  <div id="parts"></div>
+  <p id="info" aria-live="polite"></p>
+</section>
+<section><h2>Pick a Toy</h2><div id="grid"></div></section>
+<footer>Drag the toy to turn it. Tap a part name to light it up.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.THREE){$("info").textContent="The 3D library did not load. Check your connection and reload.";throw 0}
+const T=THREE,H=Math.PI/2;
+// shapes: [kind, color, size, position, rotation]
+const B=(c,s,p,r)=>({k:"b",c,s,p,r}),C=(c,s,p,r)=>({k:"c",c,s,p,r}),S=(c,s,p)=>({k:"s",c,s,p});
+const K=0x22242e,W=0xf2f2f2,G=0x9aa0b5,Y=0xffc83d,R=0xef4b4b,U=0x3f7df6,N=0x35c27a,L=0x9fe0ff;
+const wheel=(x,y,z,r=.45,w=.35)=>[C(K,[r,r,w],[x,y,z],[H,0,0]),C(G,[r*.45,r*.45,w+.04],[x,y,z],[H,0,0])];
+const P=(name,info,away,...shapes)=>({name,info,away,shapes:shapes.flat()});
+const toys=[
+{name:"Race Car",color:"#ef4b4b",parts:[
+ P("Body","The main shell that holds every other part.",[0,0,0],B(R,[3.4,.6,1.5],[0,0,0]),B(W,[3.42,.12,.4],[0,.26,0])),
+ P("Cabin","Windows where the toy driver sits.",[0,1.3,0],B(L,[1.4,.6,1.2],[-.2,.6,0]),B(R,[1,.12,1.25],[-.2,.96,0])),
+ P("Spoiler","The back wing that keeps a fast car on the road.",[-1.2,.9,0],B(K,[.45,.12,1.7],[-1.65,.85,0]),B(K,[.12,.5,.12],[-1.6,.55,.6]),B(K,[.12,.5,.12],[-1.6,.55,-.6])),
+ P("Headlights","Two lamps at the front.",[1.3,.3,0],S(Y,[.18],[1.72,.05,.45]),S(Y,[.18],[1.72,.05,-.45])),
+ P("Front wheels","They turn left and right to steer.",[.6,-.8,0],wheel(1.15,-.35,.9),wheel(1.15,-.35,-.9)),
+ P("Rear wheels","They push the car forward.",[-.6,-.8,0],wheel(-1.15,-.35,.9),wheel(-1.15,-.35,-.9))]},
+{name:"Motorbike",color:"#ff9633",parts:[
+ P("Frame","The strong skeleton of the bike.",[0,0,0],B(G,[1.8,.18,.3],[0,0,0],[0,0,.12]),B(G,[.18,.9,.3],[-.6,-.2,0],[0,0,-.6])),
+ P("Fuel tank","Stores the fuel for the engine.",[0,1.2,0],S(0xff9633,[.5],[.25,.35,0])),
+ P("Seat","Where the rider sits.",[-.6,1.2,0],B(K,[1,.22,.45],[-.6,.33,0])),
+ P("Engine","Makes the power that turns the rear wheel.",[0,-1.1,0],B(K,[.7,.55,.6],[0,-.38,0]),C(G,[.22,.22,.75],[0,-.4,0],[H,0,0])),
+ P("Handlebar","The rider holds it to steer.",[.6,1,0],C(G,[.06,.06,1.3],[.9,.85,0],[H,0,0]),C(K,[.11,.11,.3],[.9,.85,.65],[H,0,0]),C(K,[.11,.11,.3],[.9,.85,-.65],[H,0,0]),B(G,[.14,1.4,.2],[1.15,.1,0],[0,0,.38]),S(Y,[.2],[1.2,.55,0])),
+ P("Exhaust","The pipe that lets out smoke.",[-.8,-.4,1.2],C(0xd9dde8,[.13,.13,1.5],[-.8,-.5,.35],[0,0,H])),
+ P("Front wheel","Guides the bike.",[1.2,0,0],wheel(1.45,-.55,0,.65,.25)),
+ P("Rear wheel","Drives the bike forward.",[-1.2,0,0],wheel(-1.35,-.55,0,.65,.32))]},
+{name:"Robot",color:"#35c27a",parts:[
+ P("Head","Holds the robot's sensors.",[0,1,0],B(G,[1,.75,.85],[0,1.05,0])),
+ P("Eyes","Glowing lights that let it look around.",[0,1,1],S(L,[.15],[.23,1.12,.45]),S(L,[.15],[-.23,1.12,.45])),
+ P("Antenna","Receives remote control signals.",[0,1.8,0],C(G,[.04,.04,.4],[0,1.6,0]),S(R,[.13],[0,1.83,0])),
+ P("Body","The battery box in the middle.",[0,0,0],B(N,[1.35,1.3,.9],[0,0,0])),
+ P("Control panel","Buttons that switch on lights and sounds.",[0,0,1.3],B(W,[.8,.55,.08],[0,.1,.48]),S(R,[.1],[-.2,.1,.55]),S(Y,[.1],[0,.1,.55]),S(U,[.1],[.2,.1,.55])),
+ P("Right arm","They swing up and down to hold things.",[1,0,0],C(G,[.17,.17,1.1],[.92,-.05,0],[0,0,.18]),S(Y,[.24],[1.05,-.65,0])),
+ P("Left arm","The second arm for balance.",[-1,0,0],C(G,[.17,.17,1.1],[-.92,-.05,0],[0,0,-.18]),S(Y,[.24],[-1.05,-.65,0])),
+ P("Legs","Strong feet that keep it standing.",[0,-1,0],C(G,[.2,.2,.8],[.35,-1,0]),C(G,[.2,.2,.8],[-.35,-1,0]),B(N,[.55,.25,.8],[.35,-1.47,.1]),B(N,[.55,.25,.8],[-.35,-1.47,.1]))]},
+{name:"Truck",color:"#3f7df6",parts:[
+ P("Chassis","The flat base under the truck.",[0,0,0],B(K,[3.5,.25,1.2],[0,-.35,0])),
+ P("Cab","The driver's room.",[1,1,0],B(U,[1.1,1.3,1.4],[1.2,.45,0]),B(L,[.08,.5,1.15],[1.76,.7,0])),
+ P("Cargo box","Carries the load.",[-.4,1.4,0],B(Y,[2.1,1.2,1.45],[-.65,.4,0])),
+ P("Front wheels","They steer the truck.",[.7,-.9,0],wheel(1.25,-.55,.8),wheel(1.25,-.55,-.8)),
+ P("Rear wheels","Double wheels for heavy loads.",[-.7,-.9,0],wheel(-.5,-.55,.8),wheel(-.5,-.55,-.8),wheel(-1.4,-.55,.8),wheel(-1.4,-.55,-.8))]},
+{name:"Airplane",color:"#a06bff",parts:[
+ P("Fuselage","The long body of the plane.",[0,0,0],C(W,[.45,.45,2.8],[0,0,0],[0,0,H]),S(W,[.45],[-1.4,0,0])),
+ P("Nose cone","The smooth tip that cuts through air.",[1,0,0],S(R,[.45],[1.4,0,0])),
+ P("Propeller","Spins to pull the plane forward.",[2,0,0],B(K,[.08,1.7,.18],[1.9,0,0]),S(Y,[.15],[1.9,0,0])),
+ P("Wings","They lift the plane into the sky.",[0,-1,0],B(0xa06bff,[.8,.12,4],[.2,-.1,0])),
+ P("Tail","Keeps the flight steady.",[-1,.9,0],B(0xa06bff,[.55,.9,.1],[-1.55,.65,0]),B(0xa06bff,[.5,.1,1.5],[-1.55,.15,0])),
+ P("Windows","So toy passengers can look out.",[0,1,0],S(L,[.14],[.7,.4,0]),S(L,[.14],[.2,.43,0]),S(L,[.14],[-.3,.43,0]))]},
+{name:"Train",color:"#ffc83d",parts:[
+ P("Base","The platform that joins everything.",[0,0,0],B(K,[3.4,.25,1.3],[0,-.35,0])),
+ P("Boiler","The round engine tank.",[.6,.9,0],C(R,[.55,.55,2],[.5,.25,0],[0,0,H]),C(Y,[.58,.58,.15],[1.4,.25,0],[0,0,H])),
+ P("Chimney","Puffs of steam come out here.",[.6,2,0],C(K,[.2,.14,.6],[1.1,1,0]),C(K,[.28,.28,.12],[1.1,1.34,0])),
+ P("Driver cabin","Where the driver stands.",[-1.2,1,0],B(U,[1.1,1.3,1.3],[-1.05,.45,0]),B(Y,[1.35,.15,1.5],[-1.05,1.18,0]),B(L,[.55,.45,1.34],[-1.05,.65,0])),
+ P("Bumper","Softens bumps at the front.",[1.4,-.2,0],B(Y,[.2,.35,1.3],[1.8,-.35,0])),
+ P("Wheels","They roll along the track.",[0,-1.1,0],[-1.2,0,1.2].flatMap(x=>[...wheel(x,-.6,.72,.4,.2),...wheel(x,-.6,-.72,.4,.2)]))]}
+];
+const geo={b:s=>new T.BoxGeometry(...s),c:s=>new T.CylinderGeometry(...s,32),s:s=>new T.SphereGeometry(s[0],32,20)};
+function build(toy){
+  const g=new T.Group();
+  g.userData.parts=toy.parts.map(p=>{
+    const part=new T.Group();
+    for(const{k,c,s,p:pos,r:rot}of p.shapes){
+      const m=new T.Mesh(geo[k](s),new T.MeshStandardMaterial({color:c,roughness:.35,metalness:.15}));
+      m.position.set(...pos);if(rot)m.rotation.set(...rot);part.add(m);
+    }
+    g.add(part);return part;
+  });
+  return g;
+}
+function world(renderer){
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,4/3,.1,100);
+  scene.add(new T.HemisphereLight(0xffffff,0x334066,.85));
+  const sun=new T.DirectionalLight(0xffffff,.7);sun.position.set(4,6,5);scene.add(sun);
+  return{scene,cam};
+}
+const aim=(cam,d)=>{cam.position.set(0,d*.3,d);cam.lookAt(0,0,0)};
+const renderer=new T.WebGLRenderer({canvas:$("view"),antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const{scene,cam}=world();
+const models=toys.map(build);
+// toy pictures for the grid
+renderer.setSize(400,300,false);
+models.forEach((m,i)=>{
+  m.rotation.y=.6;scene.add(m);aim(cam,6.6);renderer.render(scene,cam);
+  const b=document.createElement("button");
+  b.innerHTML=`<img alt="" src="${renderer.domElement.toDataURL()}">${toys[i].name}`;
+  b.onclick=()=>{go(i,i>cur?1:-1);$("stage").scrollIntoView({block:"start"})};
+  $("grid").append(b);scene.remove(m);
+});
+let cur=0,open=false,spread=0,slide=1,dir=1,yaw=.6,drag=null,sel=-1;
+function go(i,d){
+  scene.remove(models[cur]);cur=(i+6)%6;dir=d;slide=0;sel=-1;spread=0;open=false;
+  scene.add(models[cur]);
+  const t=toys[cur];
+  $("name").textContent=t.name;$("stage").style.setProperty("--c",t.color);
+  $("parts").replaceChildren(...t.parts.map((p,k)=>{const b=document.createElement("button");b.textContent=p.name;b.onclick=()=>pick(k);return b}));
+  [...$("grid").children].forEach((b,k)=>b.setAttribute("aria-current",k===cur));
+  refresh();
+}
+function pick(k){sel=sel===k?-1:k;if(sel>=0)open=true;refresh()}
+function refresh(){
+  $("explode").textContent=open?"🔩 Put Together":"🔧 Show Parts";
+  $("info").textContent=sel>=0?toys[cur].parts[sel].name+": "+toys[cur].parts[sel].info:`${toys[cur].parts.length} parts. Tap a name to learn about it.`;
+  [...$("parts").children].forEach((b,k)=>b.setAttribute("aria-pressed",k===sel));
+  models[cur].userData.parts.forEach((p,k)=>p.children.forEach(m=>m.material.emissive.setHex(k===sel?0x777700:0)));
+}
+$("explode").onclick=()=>{open=!open;if(!open)sel=-1;refresh()};
+$("prev").onclick=()=>go(cur-1,-1);
+$("next").onclick=()=>go(cur+1,1);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")go(cur-1,-1);if(e.key==="ArrowRight")go(cur+1,1)});
+const v=$("view");
+v.onpointerdown=e=>{drag=e.clientX;v.setPointerCapture(e.pointerId)};
+v.onpointermove=e=>{if(drag!==null){yaw+=(e.clientX-drag)*.01;drag=e.clientX}};
+v.onpointerup=v.onpointercancel=()=>drag=null;
+let w=0,h=0;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+go(0,1);
+(function loop(){
+  requestAnimationFrame(loop);
+  if(v.clientWidth!==w||v.clientHeight!==h){w=v.clientWidth;h=v.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  spread+=((open?1:0)-spread)*.08;slide+=(1-slide)*.07;
+  if(drag===null&&!calm)yaw+=.006;
+  const m=models[cur];
+  m.rotation.y=yaw+(1-slide)*dir*3;m.position.x=(1-slide)*dir*7;
+  m.userData.parts.forEach((p,k)=>p.position.set(...toys[cur].parts[k].away.map(n=>n*spread*.8)));
+  aim(cam,Math.max(9,8.2/cam.aspect)*(1+spread*.3));
+  renderer.render(scene,cam);
+})();
+</script>
+</body>
+</html>
