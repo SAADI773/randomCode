@@ -2,185 +2,1288 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Toy Parts Studio</title>
-<meta name="claude:search" content="A one-page showroom of six 3D toys: race car, motorbike, robot, truck, airplane and train. Slide between them, drag to rotate, and pull each toy apart to see its named parts.">
+<meta name="claude:search" content="A WebGL showroom of six 3D toys: race car, motorbike, robot, truck, airplane and train. Spin them, pull them apart, drive them, repaint them, take a part tour or play a find-the-part game.">
+<meta name="description" content="A premium WebGL showroom of six realistic molded physical toys: Race Car, Motorbike, Robot, Truck, Airplane, and Train.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+          display: ['Space Grotesk', 'Inter', 'system-ui', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
 <style>
-:root{--bg:#101433;--card:#1b2150;--ink:#f4f5ff;--dim:#aab0da;--c:#ff5d5d}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
-section,header,footer{max-width:960px;margin:0 auto;padding:20px 16px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  :root {
+    --bg: #070913;
+    --card: rgba(18, 23, 46, 0.58);
+    --border: rgba(255, 255, 255, 0.12);
+    --ink: #f4f6ff;
+    --dim: #9aa5ce;
+    --c: #e63946;
+    --accent: #ffd45c;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Ambient morphing studio backdrop */
+  .ambient-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--c) 26%, transparent) 0%, transparent 48%),
+      radial-gradient(circle at 82% 78%, rgba(63, 125, 246, 0.2) 0%, transparent 50%),
+      radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c) 14%, transparent) 0%, transparent 60%);
+    transition: background 0.8s ease;
+  }
+
+  .dot-grid {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 38%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 38%, #000 35%, transparent 100%);
+  }
+
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 50px rgba(0, 0, 0, 0.42);
+  }
+
+  .glass-dock {
+    background: rgba(12, 16, 34, 0.72);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  #stage {
+    background:
+      radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 28%, transparent) 0%, transparent 62%),
+      linear-gradient(180deg, rgba(22, 28, 56, 0.76) 0%, rgba(9, 12, 26, 0.88) 100%);
+    transition: background 0.6s ease;
+  }
+
+  #view {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  #view:active { cursor: grabbing; }
+
+  /* Custom Explode Range Slider */
+  input[type="range"].explode-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 112px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].explode-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #0e1224;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition: transform 0.15s ease;
+  }
+  input[type="range"].explode-slider::-webkit-slider-thumb:hover { transform: scale(1.16); }
+  input[type="range"].explode-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #0e1224;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+
+  /* Showroom 3D Tilt Cards */
+  .toy-card {
+    transform-style: preserve-3d;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .toy-card:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.48), 0 0 24px color-mix(in srgb, var(--card-c, #fff) 24%, transparent);
+  }
+  .toy-card[aria-current="true"] {
+    border-color: var(--card-c, var(--accent));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--card-c, var(--accent)) 60%, transparent),
+      0 14px 32px rgba(0, 0, 0, 0.44),
+      0 0 28px color-mix(in srgb, var(--card-c, var(--accent)) 30%, transparent);
+  }
+
+  /* Floating 3D-projected part tag */
+  #part-tag {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(-50%, -140%);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    z-index: 15;
+    white-space: nowrap;
+  }
+  #part-tag.visible { opacity: 1; }
+  #part-tag::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
-<body>
-<style>
-header{text-align:center;padding-bottom:0}
-h1{margin:0;font-size:clamp(1.8rem,7vw,3rem)}
-h2{margin:0 0 12px;font-size:1.4rem}
-header p{margin:4px 0;color:var(--dim)}
-#stage{position:relative;height:min(58vh,460px);min-height:300px;border-radius:24px;overflow:hidden;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--c) 45%,var(--card)),var(--card) 70%);transition:background .5s}
-#view{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
-.arrow{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);font-size:1.4rem}
-#prev{left:10px}#next{right:10px}
-#name{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:1.5rem;font-weight:bold;pointer-events:none}
-#explode{position:absolute;bottom:14px;left:50%;translate:-50% 0;padding:10px 24px;border-radius:30px;border:0;background:#ffd45c;color:#1b2150;font-weight:bold;white-space:nowrap}
-#parts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-#parts button{padding:7px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:var(--card)}
-#parts button[aria-pressed=true]{background:#ffd45c;color:#1b2150;border-color:#ffd45c}
-#info{color:var(--dim);min-height:3em}
-#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(140px,28%),1fr));gap:12px;perspective:800px}
-#grid button{padding:8px;border-radius:18px;border:2px solid transparent;background:var(--card);transition:transform .3s}
-#grid button:hover{transform:rotateY(10deg) rotateX(6deg) translateY(-4px)}
-#grid button[aria-current=true]{border-color:#ffd45c}
-#grid img{width:100%;aspect-ratio:4/3;display:block;object-fit:contain}
-footer{text-align:center;color:var(--dim)}
-</style>
-<header><h1>🧸 Toy Parts Studio</h1><p>Spin it, take it apart, and see what every piece does.</p></header>
-<section>
-  <div id="stage">
-    <canvas id="view" aria-label="3D toy. Drag to rotate."></canvas>
-    <div id="name"></div>
-    <button class="arrow" id="prev" aria-label="Previous toy">‹</button>
-    <button class="arrow" id="next" aria-label="Next toy">›</button>
-    <button id="explode">🔧 Show Parts</button>
+<body class="antialiased selection:bg-amber-300/30 selection:text-white">
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="dot-grid" aria-hidden="true"></div>
+
+  <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- Header -->
+    <header class="text-center mb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass text-xs font-medium text-slate-200 mb-3">
+        <span class="w-2 h-2 rounded-full animate-pulse" style="background: var(--c); box-shadow: 0 0 8px var(--c);"></span>
+        WebGL Physical Materials Studio
+      </div>
+      <h1 class="font-display font-bold text-3xl sm:text-5xl tracking-tight text-white">
+        Toy Parts Studio
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300/80 mt-2 max-w-xl mx-auto">
+        Spin realistic molded toys, pull them apart with the explode slider, and click any 3D part to inspect how it works.
+      </p>
+    </header>
+
+    <!-- Main 3D Stage -->
+    <section aria-label="3D toy viewer">
+      <div id="stage" class="relative w-full h-[58vh] min-h-[360px] max-h-[540px] rounded-3xl overflow-hidden glass">
+        <canvas id="view" aria-label="Interactive 3D toy model. Drag to rotate, Ctrl plus scroll or pinch to zoom, click a part to highlight."></canvas>
+
+        <!-- Top HUD -->
+        <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none z-10">
+          <div class="glass-dock px-3.5 py-1.5 rounded-full flex items-center gap-2.5">
+            <span id="counter" class="font-mono text-xs font-semibold text-amber-300">01 / 06</span>
+            <span class="w-px h-3.5 bg-white/15"></span>
+            <span id="name" class="font-display font-bold text-sm sm:text-base text-white">Race Car</span>
+          </div>
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <span id="status-badge" class="hidden sm:inline-flex glass-dock px-3 py-1.5 rounded-full text-xs font-medium text-slate-200">
+              Assembled
+            </span>
+            <button id="reset-view" title="Reset camera (R)" class="glass-dock px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 hover:text-white hover:border-white/30 transition cursor-pointer">
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Floating 3D-projected part tag -->
+        <div id="part-tag" class="glass-dock px-3 py-1 rounded-full text-xs font-semibold text-amber-300 border border-amber-300/40">
+          <span id="part-tag-text"></span>
+        </div>
+
+        <!-- Prev / Next Arrows -->
+        <button id="prev" aria-label="Previous toy" class="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full glass-dock flex items-center justify-center text-xl text-white hover:scale-105 hover:border-white/35 transition cursor-pointer">
+          ‹
+        </button>
+        <button id="next" aria-label="Next toy" class="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full glass-dock flex items-center justify-center text-xl text-white hover:scale-105 hover:border-white/35 transition cursor-pointer">
+          ›
+        </button>
+
+        <!-- Floating Bottom Control Dock -->
+        <div class="absolute bottom-4 left-3 right-3 z-10 flex justify-center">
+          <div class="glass-dock rounded-full px-3 sm:px-4 py-2 flex items-center justify-center gap-2.5 sm:gap-4 flex-wrap">
+            <button id="explode" class="px-4 py-1.5 rounded-full bg-amber-300 text-slate-950 font-semibold text-xs sm:text-sm hover:bg-amber-200 active:scale-95 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <span id="explode-icon">🔧</span>
+              <span id="explode-text">Show Parts</span>
+            </button>
+
+            <div class="flex items-center gap-2">
+              <label for="explode-slider" class="sr-only">Explode amount</label>
+              <input id="explode-slider" type="range" min="0" max="100" value="0" class="explode-slider">
+              <span id="explode-pct" class="font-mono text-xs text-slate-200 w-9 text-right">0%</span>
+            </div>
+
+            <span class="hidden sm:block w-px h-5 bg-white/15"></span>
+
+            <button id="spin" aria-pressed="true" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-medium text-white active:scale-95 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <span id="spin-icon">⏸</span>
+              <span id="spin-text">Spin</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+        <button id="drive" aria-pressed="false" class="px-3.5 py-2 rounded-full glass text-xs sm:text-sm font-medium text-white hover:bg-white/15 active:scale-95 transition cursor-pointer">🏁 Drive</button>
+        <button id="horn" class="px-3.5 py-2 rounded-full glass text-xs sm:text-sm font-medium text-white hover:bg-white/15 active:scale-95 transition cursor-pointer">📣 Sound</button>
+        <button id="tour" aria-pressed="false" class="px-3.5 py-2 rounded-full glass text-xs sm:text-sm font-medium text-white hover:bg-white/15 active:scale-95 transition cursor-pointer">🎬 Part Tour</button>
+        <button id="game" aria-pressed="false" class="px-3.5 py-2 rounded-full glass text-xs sm:text-sm font-medium text-white hover:bg-white/15 active:scale-95 transition cursor-pointer">🎯 Find the Part</button>
+        <div id="paints" class="flex items-center gap-1.5 glass rounded-full px-3 py-1.5" role="group" aria-label="Paint colour"></div>
+      </div>
+
+      <!-- WebGL Fallback -->
+      <div id="fallback" class="hidden glass rounded-3xl p-8 text-center text-slate-300 mt-4">
+        <p class="font-display font-bold text-lg text-white mb-2">WebGL Unavailable</p>
+        <p id="fallback-msg" class="text-sm">Your browser could not start WebGL or Three.js failed to load. Try a recent version of Chrome, Firefox, Safari, or Edge.</p>
+      </div>
+
+      <!-- Inspector Panel -->
+      <div class="glass rounded-3xl p-4 sm:p-5 mt-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <h2 id="selected-part-title" class="font-display font-bold text-base sm:text-lg text-white">All Parts</h2>
+            <span id="selected-part-num" class="hidden px-2 py-0.5 rounded-full bg-amber-300/20 text-amber-300 border border-amber-300/30 font-mono text-[11px] font-semibold"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="part-count-badge" class="text-xs font-mono text-slate-300 bg-white/5 border border-white/10 px-2.5 py-1 rounded-full"></span>
+            <button id="clear-part" class="hidden text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+        <p id="info" aria-live="polite" class="text-sm text-slate-300/90 mb-4 min-h-[1.5rem]"></p>
+        <div id="parts" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Showroom Grid -->
+    <section class="mt-8" aria-label="Pick a toy">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-bold text-xl sm:text-2xl text-white">Pick a Toy</h2>
+        <span class="text-xs text-slate-400">Keyboard: ← → switch · Space explode · D drive · R reset</span>
+      </div>
+      <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-400 mt-8 pb-4">
+      Built with Three.js r128 · Procedural Studio Environment &amp; Physical Clearcoat Materials
+    </footer>
   </div>
-  <div id="parts"></div>
-  <p id="info" aria-live="polite"></p>
-</section>
-<section><h2>Pick a Toy</h2><div id="grid"></div></section>
-<footer>Drag the toy to turn it. Tap a part name to light it up.</footer>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-if(!window.THREE){$("info").textContent="The 3D library did not load. Check your connection and reload.";throw 0}
-const T=THREE,H=Math.PI/2;
-// shapes: [kind, color, size, position, rotation]
-const B=(c,s,p,r)=>({k:"b",c,s,p,r}),C=(c,s,p,r)=>({k:"c",c,s,p,r}),S=(c,s,p)=>({k:"s",c,s,p});
-const K=0x22242e,W=0xf2f2f2,G=0x9aa0b5,Y=0xffc83d,R=0xef4b4b,U=0x3f7df6,N=0x35c27a,L=0x9fe0ff;
-const wheel=(x,y,z,r=.45,w=.35)=>[C(K,[r,r,w],[x,y,z],[H,0,0]),C(G,[r*.45,r*.45,w+.04],[x,y,z],[H,0,0])];
-const P=(name,info,away,...shapes)=>({name,info,away,shapes:shapes.flat()});
-const toys=[
-{name:"Race Car",color:"#ef4b4b",parts:[
- P("Body","The main shell that holds every other part.",[0,0,0],B(R,[3.4,.6,1.5],[0,0,0]),B(W,[3.42,.12,.4],[0,.26,0])),
- P("Cabin","Windows where the toy driver sits.",[0,1.3,0],B(L,[1.4,.6,1.2],[-.2,.6,0]),B(R,[1,.12,1.25],[-.2,.96,0])),
- P("Spoiler","The back wing that keeps a fast car on the road.",[-1.2,.9,0],B(K,[.45,.12,1.7],[-1.65,.85,0]),B(K,[.12,.5,.12],[-1.6,.55,.6]),B(K,[.12,.5,.12],[-1.6,.55,-.6])),
- P("Headlights","Two lamps at the front.",[1.3,.3,0],S(Y,[.18],[1.72,.05,.45]),S(Y,[.18],[1.72,.05,-.45])),
- P("Front wheels","They turn left and right to steer.",[.6,-.8,0],wheel(1.15,-.35,.9),wheel(1.15,-.35,-.9)),
- P("Rear wheels","They push the car forward.",[-.6,-.8,0],wheel(-1.15,-.35,.9),wheel(-1.15,-.35,-.9))]},
-{name:"Motorbike",color:"#ff9633",parts:[
- P("Frame","The strong skeleton of the bike.",[0,0,0],B(G,[1.8,.18,.3],[0,0,0],[0,0,.12]),B(G,[.18,.9,.3],[-.6,-.2,0],[0,0,-.6])),
- P("Fuel tank","Stores the fuel for the engine.",[0,1.2,0],S(0xff9633,[.5],[.25,.35,0])),
- P("Seat","Where the rider sits.",[-.6,1.2,0],B(K,[1,.22,.45],[-.6,.33,0])),
- P("Engine","Makes the power that turns the rear wheel.",[0,-1.1,0],B(K,[.7,.55,.6],[0,-.38,0]),C(G,[.22,.22,.75],[0,-.4,0],[H,0,0])),
- P("Handlebar","The rider holds it to steer.",[.6,1,0],C(G,[.06,.06,1.3],[.9,.85,0],[H,0,0]),C(K,[.11,.11,.3],[.9,.85,.65],[H,0,0]),C(K,[.11,.11,.3],[.9,.85,-.65],[H,0,0]),B(G,[.14,1.4,.2],[1.15,.1,0],[0,0,.38]),S(Y,[.2],[1.2,.55,0])),
- P("Exhaust","The pipe that lets out smoke.",[-.8,-.4,1.2],C(0xd9dde8,[.13,.13,1.5],[-.8,-.5,.35],[0,0,H])),
- P("Front wheel","Guides the bike.",[1.2,0,0],wheel(1.45,-.55,0,.65,.25)),
- P("Rear wheel","Drives the bike forward.",[-1.2,0,0],wheel(-1.35,-.55,0,.65,.32))]},
-{name:"Robot",color:"#35c27a",parts:[
- P("Head","Holds the robot's sensors.",[0,1,0],B(G,[1,.75,.85],[0,1.05,0])),
- P("Eyes","Glowing lights that let it look around.",[0,1,1],S(L,[.15],[.23,1.12,.45]),S(L,[.15],[-.23,1.12,.45])),
- P("Antenna","Receives remote control signals.",[0,1.8,0],C(G,[.04,.04,.4],[0,1.6,0]),S(R,[.13],[0,1.83,0])),
- P("Body","The battery box in the middle.",[0,0,0],B(N,[1.35,1.3,.9],[0,0,0])),
- P("Control panel","Buttons that switch on lights and sounds.",[0,0,1.3],B(W,[.8,.55,.08],[0,.1,.48]),S(R,[.1],[-.2,.1,.55]),S(Y,[.1],[0,.1,.55]),S(U,[.1],[.2,.1,.55])),
- P("Right arm","They swing up and down to hold things.",[1,0,0],C(G,[.17,.17,1.1],[.92,-.05,0],[0,0,.18]),S(Y,[.24],[1.05,-.65,0])),
- P("Left arm","The second arm for balance.",[-1,0,0],C(G,[.17,.17,1.1],[-.92,-.05,0],[0,0,-.18]),S(Y,[.24],[-1.05,-.65,0])),
- P("Legs","Strong feet that keep it standing.",[0,-1,0],C(G,[.2,.2,.8],[.35,-1,0]),C(G,[.2,.2,.8],[-.35,-1,0]),B(N,[.55,.25,.8],[.35,-1.47,.1]),B(N,[.55,.25,.8],[-.35,-1.47,.1]))]},
-{name:"Truck",color:"#3f7df6",parts:[
- P("Chassis","The flat base under the truck.",[0,0,0],B(K,[3.5,.25,1.2],[0,-.35,0])),
- P("Cab","The driver's room.",[1,1,0],B(U,[1.1,1.3,1.4],[1.2,.45,0]),B(L,[.08,.5,1.15],[1.76,.7,0])),
- P("Cargo box","Carries the load.",[-.4,1.4,0],B(Y,[2.1,1.2,1.45],[-.65,.4,0])),
- P("Front wheels","They steer the truck.",[.7,-.9,0],wheel(1.25,-.55,.8),wheel(1.25,-.55,-.8)),
- P("Rear wheels","Double wheels for heavy loads.",[-.7,-.9,0],wheel(-.5,-.55,.8),wheel(-.5,-.55,-.8),wheel(-1.4,-.55,.8),wheel(-1.4,-.55,-.8))]},
-{name:"Airplane",color:"#a06bff",parts:[
- P("Fuselage","The long body of the plane.",[0,0,0],C(W,[.45,.45,2.8],[0,0,0],[0,0,H]),S(W,[.45],[-1.4,0,0])),
- P("Nose cone","The smooth tip that cuts through air.",[1,0,0],S(R,[.45],[1.4,0,0])),
- P("Propeller","Spins to pull the plane forward.",[2,0,0],B(K,[.08,1.7,.18],[1.9,0,0]),S(Y,[.15],[1.9,0,0])),
- P("Wings","They lift the plane into the sky.",[0,-1,0],B(0xa06bff,[.8,.12,4],[.2,-.1,0])),
- P("Tail","Keeps the flight steady.",[-1,.9,0],B(0xa06bff,[.55,.9,.1],[-1.55,.65,0]),B(0xa06bff,[.5,.1,1.5],[-1.55,.15,0])),
- P("Windows","So toy passengers can look out.",[0,1,0],S(L,[.14],[.7,.4,0]),S(L,[.14],[.2,.43,0]),S(L,[.14],[-.3,.43,0]))]},
-{name:"Train",color:"#ffc83d",parts:[
- P("Base","The platform that joins everything.",[0,0,0],B(K,[3.4,.25,1.3],[0,-.35,0])),
- P("Boiler","The round engine tank.",[.6,.9,0],C(R,[.55,.55,2],[.5,.25,0],[0,0,H]),C(Y,[.58,.58,.15],[1.4,.25,0],[0,0,H])),
- P("Chimney","Puffs of steam come out here.",[.6,2,0],C(K,[.2,.14,.6],[1.1,1,0]),C(K,[.28,.28,.12],[1.1,1.34,0])),
- P("Driver cabin","Where the driver stands.",[-1.2,1,0],B(U,[1.1,1.3,1.3],[-1.05,.45,0]),B(Y,[1.35,.15,1.5],[-1.05,1.18,0]),B(L,[.55,.45,1.34],[-1.05,.65,0])),
- P("Bumper","Softens bumps at the front.",[1.4,-.2,0],B(Y,[.2,.35,1.3],[1.8,-.35,0])),
- P("Wheels","They roll along the track.",[0,-1.1,0],[-1.2,0,1.2].flatMap(x=>[...wheel(x,-.6,.72,.4,.2),...wheel(x,-.6,-.72,.4,.2)]))]}
-];
-const geo={b:s=>new T.BoxGeometry(...s),c:s=>new T.CylinderGeometry(...s,32),s:s=>new T.SphereGeometry(s[0],32,20)};
-function build(toy){
-  const g=new T.Group();
-  g.userData.parts=toy.parts.map(p=>{
-    const part=new T.Group();
-    for(const{k,c,s,p:pos,r:rot}of p.shapes){
-      const m=new T.Mesh(geo[k](s),new T.MeshStandardMaterial({color:c,roughness:.35,metalness:.15}));
-      m.position.set(...pos);if(rot)m.rotation.set(...rot);part.add(m);
+(function () {
+  const $ = id => document.getElementById(id);
+
+  /* ---------- WebGL Capability Check ---------- */
+  function hasWebGL() {
+    try {
+      const c = document.createElement("canvas");
+      return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+    } catch (e) {
+      return false;
     }
-    g.add(part);return part;
+  }
+  if (!window.THREE || !hasWebGL()) {
+    $("stage").style.display = "none";
+    $("fallback").style.display = "block";
+    $("fallback-msg").textContent = window.THREE
+      ? "WebGL is unavailable in this browser."
+      : "Three.js failed to load from CDN.";
+    return;
+  }
+
+  const T = THREE;
+  const H = Math.PI / 2;
+
+  /* ---------- Realistic Color Palette ---------- */
+  const K = 0x1b1d24; // Matte rubber / dark chassis
+  const W = 0xf4f5f8; // Glossy pearl white
+  const G = 0xd4d9e4; // Polished chrome / aluminum
+  const Y = 0xffc83d; // Warm amber yellow
+  const R = 0xe63946; // Die-cast racing red
+  const U = 0x2f6fed; // Cobalt blue
+  const N = 0x28b873; // Toy emerald green
+  const L = 0x82d8ff; // Tinted sky glass
+
+  /* ---------- Shape & Part Builders ---------- */
+  // Material presets: "plastic", "rubber", "chrome", "metal", "glass", "led"
+  const B = (c, s, p, r = null, m = "plastic") => ({ k: "b", c, s, p, r, m });
+  const C = (c, s, p, r = null, m = "plastic") => ({ k: "c", c, s, p, r, m });
+  const S = (c, s, p, m = "plastic") => ({ k: "s", c, s, p, m });
+  const TR = (c, s, p, r = null, m = "rubber") => ({ k: "t", c, s, p, r, m });
+
+  // Detailed molded rubber tire + tread ring + chrome hubcap rim
+  const wheel = (x, y, z, r = 0.45, w = 0.35) => [
+    C(K, [r * 0.94, r * 0.94, w], [x, y, z], [H, 0, 0], "rubber"),
+    TR(K, [r * 0.82, w * 0.34], [x, y, z], [0, 0, 0], "rubber"),
+    C(G, [r * 0.52, r * 0.52, w + 0.03], [x, y, z], [H, 0, 0], "chrome"),
+    { ...B(0x3a4052, [r * 0.96, r * 0.1, w + 0.08], [x, y, z], [0, 0, 0], "metal"), roll: true },
+    { ...B(0x3a4052, [r * 0.96, r * 0.1, w + 0.08], [x, y, z], [0, 0, H], "metal"), roll: true },
+    C(0x3a4052, [r * 0.22, r * 0.22, w + 0.06], [x, y, z], [H, 0, 0], "chrome"),
+    C(G, [r * 0.09, r * 0.09, w + 0.09], [x, y, z], [H, 0, 0], "chrome")
+  ];
+
+  const P = (name, info, away, ...shapes) => ({ name, info, away, shapes: shapes.flat() });
+
+  /* ---------- All 6 Realistic Toys ---------- */
+  const toys = [
+    {
+      name: "Race Car",
+      color: "#e63946",
+      parts: [
+        P("Body", "Glossy die-cast main shell with racing stripe that holds every other part.", [0, 0, 0],
+          B(R, [3.4, 0.56, 1.52], [0, 0, 0], null, "plastic"),
+          B(W, [3.42, 0.11, 0.42], [0, 0.25, 0], null, "plastic"),
+          B(K, [3.2, 0.14, 1.48], [0, -0.26, 0], null, "rubber")),
+        P("Cabin", "Tinted glossy glass canopy where the toy driver sits.", [0, 1.25, 0],
+          B(L, [1.45, 0.58, 1.18], [-0.2, 0.58, 0], null, "glass"),
+          B(R, [1.05, 0.14, 1.24], [-0.2, 0.94, 0], null, "plastic")),
+        P("Spoiler", "The back wing that keeps a fast car pressed on the road.", [-1.2, 0.9, 0],
+          B(K, [0.46, 0.1, 1.72], [-1.65, 0.86, 0], null, "plastic"),
+          B(G, [0.1, 0.52, 0.12], [-1.6, 0.55, 0.58], null, "chrome"),
+          B(G, [0.1, 0.52, 0.12], [-1.6, 0.55, -0.58], null, "chrome")),
+        P("Headlights", "Two warm glowing LED lamps with chrome bezels at the front.", [1.3, 0.3, 0],
+          S(Y, [0.16], [1.72, 0.05, 0.45], "led"),
+          S(Y, [0.16], [1.72, 0.05, -0.45], "led"),
+          C(G, [0.18, 0.18, 0.08], [1.68, 0.05, 0.45], [0, 0, H], "chrome"),
+          C(G, [0.18, 0.18, 0.08], [1.68, 0.05, -0.45], [0, 0, H], "chrome")),
+        P("Front wheels", "Matte rubber tires with chrome rims that steer the car.", [0.6, -0.8, 0],
+          wheel(1.15, -0.35, 0.88), wheel(1.15, -0.35, -0.88)),
+        P("Rear wheels", "Wide rubber rear wheels that push the car forward.", [-0.6, -0.8, 0],
+          wheel(-1.15, -0.35, 0.88), wheel(-1.15, -0.35, -0.88))
+      ]
+    },
+    {
+      name: "Motorbike",
+      color: "#ff8c24",
+      parts: [
+        P("Frame", "The strong brushed-chrome skeleton of the bike.", [0, 0, 0],
+          B(G, [1.85, 0.18, 0.28], [0, 0, 0], [0, 0, 0.12], "chrome"),
+          B(G, [0.18, 0.92, 0.28], [-0.6, -0.2, 0], [0, 0, -0.6], "chrome")),
+        P("Fuel tank", "Glossy painted tank that stores fuel for the engine.", [0, 1.2, 0],
+          S(0xff8c24, [0.48], [0.25, 0.36, 0], "plastic")),
+        P("Seat", "Matte textured cushion where the rider sits.", [-0.6, 1.2, 0],
+          B(K, [1.02, 0.22, 0.46], [-0.6, 0.34, 0], null, "rubber")),
+        P("Engine", "Die-cast motor block that turns the rear wheel.", [0, -1.1, 0],
+          B(0x303645, [0.72, 0.56, 0.6], [0, -0.38, 0], null, "metal"),
+          C(G, [0.22, 0.22, 0.76], [0, -0.4, 0], [H, 0, 0], "chrome")),
+        P("Handlebar", "Chrome bars and rubber grips the rider holds to steer.", [0.6, 1.0, 0],
+          C(G, [0.06, 0.06, 1.32], [0.9, 0.85, 0], [H, 0, 0], "chrome"),
+          C(K, [0.11, 0.11, 0.3], [0.9, 0.85, 0.65], [H, 0, 0], "rubber"),
+          C(K, [0.11, 0.11, 0.3], [0.9, 0.85, -0.65], [H, 0, 0], "rubber"),
+          B(G, [0.14, 1.4, 0.18], [1.15, 0.1, 0], [0, 0, 0.38], "chrome"),
+          S(Y, [0.19], [1.22, 0.55, 0], "led")),
+        P("Exhaust", "Polished chrome pipe that lets out exhaust.", [-0.8, -0.4, 1.2],
+          C(0xe2e6ee, [0.12, 0.12, 1.5], [-0.8, -0.5, 0.35], [0, 0, H], "chrome")),
+        P("Front wheel", "Guides the bike smoothly around corners.", [1.2, 0, 0],
+          wheel(1.45, -0.55, 0, 0.65, 0.25)),
+        P("Rear wheel", "Drives the bike forward.", [-1.2, 0, 0],
+          wheel(-1.35, -0.55, 0, 0.65, 0.32))
+      ]
+    },
+    {
+      name: "Robot",
+      color: "#28b873",
+      parts: [
+        P("Head", "Holds the robot's sensors inside a rounded metal shell.", [0, 1.0, 0],
+          B(G, [1.02, 0.76, 0.86], [0, 1.05, 0], null, "metal")),
+        P("Eyes", "Glowing LED lights that let it look around.", [0, 1.0, 1.0],
+          S(L, [0.15], [0.23, 1.12, 0.45], "led"),
+          S(L, [0.15], [-0.23, 1.12, 0.45], "led")),
+        P("Antenna", "Chrome mast with beacon tip for remote signals.", [0, 1.8, 0],
+          C(G, [0.04, 0.04, 0.42], [0, 1.6, 0], null, "chrome"),
+          S(R, [0.13], [0, 1.83, 0], "led")),
+        P("Body", "The glossy molded ABS torso and battery housing.", [0, 0, 0],
+          B(N, [1.35, 1.32, 0.9], [0, 0, 0], null, "plastic")),
+        P("Control panel", "Glowing buttons that switch on lights and sounds.", [0, 0, 1.3],
+          B(W, [0.82, 0.56, 0.1], [0, 0.1, 0.48], null, "plastic"),
+          S(R, [0.1], [-0.2, 0.1, 0.55], "led"),
+          S(Y, [0.1], [0, 0.1, 0.55], "led"),
+          S(U, [0.1], [0.2, 0.1, 0.55], "led")),
+        P("Right arm", "Chrome joint that swings up and down.", [1.0, 0, 0],
+          C(G, [0.16, 0.16, 1.1], [0.92, -0.05, 0], [0, 0, 0.18], "chrome"),
+          S(Y, [0.24], [1.05, -0.65, 0], "plastic")),
+        P("Left arm", "The second arm for balance.", [-1.0, 0, 0],
+          C(G, [0.16, 0.16, 1.1], [-0.92, -0.05, 0], [0, 0, -0.18], "chrome"),
+          S(Y, [0.24], [-1.05, -0.65, 0], "plastic")),
+        P("Legs", "Strong molded feet that keep the robot standing.", [0, -1.0, 0],
+          C(G, [0.2, 0.2, 0.8], [0.35, -1.0, 0], null, "chrome"),
+          C(G, [0.2, 0.2, 0.8], [-0.35, -1.0, 0], null, "chrome"),
+          B(N, [0.56, 0.26, 0.82], [0.35, -1.47, 0.1], null, "plastic"),
+          B(N, [0.56, 0.26, 0.82], [-0.35, -1.47, 0.1], null, "plastic"))
+      ]
+    },
+    {
+      name: "Truck",
+      color: "#2f6fed",
+      parts: [
+        P("Chassis", "The heavy matte-black frame under the truck.", [0, 0, 0],
+          B(K, [3.5, 0.26, 1.2], [0, -0.35, 0], null, "rubber")),
+        P("Cab", "The glossy driver's room with tinted windshield.", [1.0, 1.0, 0],
+          B(U, [1.12, 1.32, 1.4], [1.2, 0.45, 0], null, "plastic"),
+          B(L, [0.1, 0.52, 1.16], [1.74, 0.7, 0], null, "glass")),
+        P("Cargo box", "Rounded molded trailer that carries the load.", [-0.4, 1.4, 0],
+          B(Y, [2.1, 1.22, 1.45], [-0.65, 0.4, 0], null, "plastic")),
+        P("Front wheels", "They steer the truck.", [0.7, -0.9, 0],
+          wheel(1.25, -0.55, 0.8), wheel(1.25, -0.55, -0.8)),
+        P("Rear wheels", "Double rubber wheels for heavy loads.", [-0.7, -0.9, 0],
+          wheel(-0.5, -0.55, 0.8), wheel(-0.5, -0.55, -0.8),
+          wheel(-1.4, -0.55, 0.8), wheel(-1.4, -0.55, -0.8))
+      ]
+    },
+    {
+      name: "Airplane",
+      color: "#9b66ff",
+      parts: [
+        P("Fuselage", "The smooth glossy body of the plane.", [0, 0, 0],
+          C(W, [0.45, 0.45, 2.8], [0, 0, 0], [0, 0, H], "plastic"),
+          S(W, [0.45], [-1.4, 0, 0], "plastic")),
+        P("Nose cone", "The smooth tip that cuts through air.", [1.0, 0, 0],
+          S(R, [0.45], [1.4, 0, 0], "plastic")),
+        P("Propeller", "Spins continuously to pull the plane forward.", [2.0, 0, 0],
+          B(K, [0.08, 1.72, 0.18], [1.9, 0, 0], null, "rubber"),
+          S(Y, [0.16], [1.9, 0, 0], "chrome")),
+        P("Wings", "Glossy rounded wings that lift the plane into the sky.", [0, -1.0, 0],
+          B(0x9b66ff, [0.82, 0.12, 4.0], [0.2, -0.1, 0], null, "plastic")),
+        P("Tail", "Stabilizers that keep the flight steady.", [-1.0, 0.9, 0],
+          B(0x9b66ff, [0.55, 0.9, 0.1], [-1.55, 0.65, 0], null, "plastic"),
+          B(0x9b66ff, [0.5, 0.1, 1.5], [-1.55, 0.15, 0], null, "plastic")),
+        P("Windows", "Glossy tinted portholes so passengers can look out.", [0, 1.0, 0],
+          S(L, [0.14], [0.7, 0.4, 0], "glass"),
+          S(L, [0.14], [0.2, 0.43, 0], "glass"),
+          S(L, [0.14], [-0.3, 0.43, 0], "glass"))
+      ]
+    },
+    {
+      name: "Train",
+      color: "#ffc83d",
+      parts: [
+        P("Base", "The heavy platform that joins everything together.", [0, 0, 0],
+          B(K, [3.4, 0.26, 1.3], [0, -0.35, 0], null, "rubber")),
+        P("Boiler", "The glossy round engine tank with polished brass band.", [0.6, 0.9, 0],
+          C(R, [0.55, 0.55, 2.0], [0.5, 0.25, 0], [0, 0, H], "plastic"),
+          C(Y, [0.58, 0.58, 0.16], [1.4, 0.25, 0], [0, 0, H], "chrome")),
+        P("Chimney", "Puffs of steam come out here.", [0.6, 2.0, 0],
+          C(K, [0.2, 0.14, 0.6], [1.1, 1.0, 0], null, "metal"),
+          C(K, [0.28, 0.28, 0.12], [1.1, 1.34, 0], null, "metal")),
+        P("Driver cabin", "Where the engineer stands behind tinted glass.", [-1.2, 1.0, 0],
+          B(U, [1.1, 1.3, 1.3], [-1.05, 0.45, 0], null, "plastic"),
+          B(Y, [1.35, 0.16, 1.5], [-1.05, 1.18, 0], null, "plastic"),
+          B(L, [0.56, 0.46, 1.34], [-1.05, 0.65, 0], null, "glass")),
+        P("Bumper", "Softens bumps at the front of the engine.", [1.4, -0.2, 0],
+          B(Y, [0.22, 0.36, 1.3], [1.8, -0.35, 0], null, "plastic")),
+        P("Wheels", "They roll smoothly along the track.", [0, -1.1, 0],
+          [-1.2, 0, 1.2].flatMap(x => [...wheel(x, -0.6, 0.72, 0.4, 0.2), ...wheel(x, -0.6, -0.72, 0.4, 0.2)]))
+      ]
+    }
+  ];
+
+  /* ---------- WebGL Renderer ---------- */
+  const canvas = $("view");
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: true
+    });
+  } catch (e) {
+    $("stage").style.display = "none";
+    $("fallback").style.display = "block";
+    $("fallback-msg").textContent = "WebGL failed to initialize: " + e.message;
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+  /* ---------- Scene & Procedural Studio Softbox Environment Map ---------- */
+  const scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(36, 4 / 3, 0.1, 100);
+
+  function createStudioEnvMap(glRenderer) {
+    const pmrem = new T.PMREMGenerator(glRenderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new T.Scene();
+    envScene.background = new T.Color(0x161c36);
+
+    const topBox = new T.Mesh(
+      new T.PlaneGeometry(16, 16),
+      new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide })
+    );
+    topBox.position.set(0, 9, 0);
+    topBox.rotation.x = H;
+    envScene.add(topBox);
+
+    const warmBox = new T.Mesh(
+      new T.PlaneGeometry(10, 6),
+      new T.MeshBasicMaterial({ color: 0xffeed2, side: T.DoubleSide })
+    );
+    warmBox.position.set(10, 3, 4);
+    warmBox.lookAt(0, 0, 0);
+    envScene.add(warmBox);
+
+    const coolBox = new T.Mesh(
+      new T.PlaneGeometry(10, 6),
+      new T.MeshBasicMaterial({ color: 0x9fc4ff, side: T.DoubleSide })
+    );
+    coolBox.position.set(-10, 2, -4);
+    coolBox.lookAt(0, 0, 0);
+    envScene.add(coolBox);
+
+    const floorBounce = new T.Mesh(
+      new T.PlaneGeometry(24, 24),
+      new T.MeshBasicMaterial({ color: 0x262f4f, side: T.DoubleSide })
+    );
+    floorBounce.position.set(0, -6, 0);
+    floorBounce.rotation.x = -H;
+    envScene.add(floorBounce);
+
+    const rt = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return rt.texture;
+  }
+  scene.environment = createStudioEnvMap(renderer);
+
+  /* ---------- Three-Point Studio Lighting ---------- */
+  scene.add(new T.HemisphereLight(0xf6f8ff, 0x283252, 0.3));
+
+  const keyLight = new T.DirectionalLight(0xfff4e0, 0.9);
+  keyLight.position.set(5.5, 9, 6.5);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 30;
+  keyLight.shadow.camera.left = -7;
+  keyLight.shadow.camera.right = 7;
+  keyLight.shadow.camera.top = 7;
+  keyLight.shadow.camera.bottom = -7;
+  keyLight.shadow.bias = -0.0004;
+  scene.add(keyLight);
+
+  const rimLight = new T.DirectionalLight(0x88b2ff, 0.65);
+  rimLight.position.set(-6.5, 4, -5.5);
+  scene.add(rimLight);
+
+  const accentLight = new T.PointLight(0xe63946, 0.4, 16);
+  accentLight.position.set(0, -0.8, 3.8);
+  scene.add(accentLight);
+
+  /* ---------- Floating Circular Pedestal & Soft Radial Contact Shadow ---------- */
+  const pedestalGroup = new T.Group();
+
+  const shadowPlane = new T.Mesh(
+    new T.PlaneGeometry(32, 32),
+    new T.ShadowMaterial({ opacity: 0.4 })
+  );
+  shadowPlane.rotation.x = -H;
+  shadowPlane.position.y = -2.18;
+  shadowPlane.receiveShadow = true;
+  pedestalGroup.add(shadowPlane);
+
+  function createContactShadowTexture() {
+    const sc = document.createElement("canvas");
+    sc.width = sc.height = 256;
+    const ctx = sc.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 120);
+    grad.addColorStop(0, "rgba(0, 0, 0, 0.56)");
+    grad.addColorStop(0.55, "rgba(0, 0, 0, 0.2)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    return new T.CanvasTexture(sc);
+  }
+  const contactShadow = new T.Mesh(
+    new T.PlaneGeometry(5.8, 4.4),
+    new T.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, depthWrite: false })
+  );
+  contactShadow.rotation.x = -H;
+  contactShadow.position.y = -2.16;
+  pedestalGroup.add(contactShadow);
+
+  const disc = new T.Mesh(
+    new T.CylinderGeometry(3.25, 3.45, 0.14, 64),
+    new T.MeshStandardMaterial({ color: new T.Color(0x161c38).convertSRGBToLinear(), roughness: 0.5, metalness: 0.35, transparent: true, opacity: 0.62 })
+  );
+  disc.position.y = -2.28;
+  disc.receiveShadow = true;
+  pedestalGroup.add(disc);
+
+  const ringMat = new T.MeshBasicMaterial({ color: 0xe63946, transparent: true, opacity: 0.7 });
+  const ring = new T.Mesh(new T.TorusGeometry(3.32, 0.032, 16, 96), ringMat);
+  ring.rotation.x = -H;
+  ring.position.y = -2.2;
+  pedestalGroup.add(ring);
+
+  const outerRing = new T.Mesh(
+    new T.TorusGeometry(3.7, 0.014, 8, 96),
+    new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 })
+  );
+  outerRing.rotation.x = -H;
+  outerRing.position.y = -2.21;
+  pedestalGroup.add(outerRing);
+
+  scene.add(pedestalGroup);
+
+  /* ---------- Rounded Beveled Geometry & Physical Material Factory ---------- */
+  function createRoundedBox(w, h, d) {
+    const minDim = Math.min(w, h, d);
+    const bevel = Math.min(0.06, minDim * 0.22);
+    const iw = Math.max(0.01, w - bevel * 2);
+    const ih = Math.max(0.01, h - bevel * 2);
+    const id = Math.max(0.01, d - bevel * 2);
+    const r = Math.min(bevel * 1.1, iw * 0.45, ih * 0.45);
+    const x = -iw / 2;
+    const y = -ih / 2;
+
+    const shape = new T.Shape();
+    shape.moveTo(x + r, y);
+    shape.lineTo(x + iw - r, y);
+    shape.quadraticCurveTo(x + iw, y, x + iw, y + r);
+    shape.lineTo(x + iw, y + ih - r);
+    shape.quadraticCurveTo(x + iw, y + ih, x + iw - r, y + ih);
+    shape.lineTo(x + r, y + ih);
+    shape.quadraticCurveTo(x, y + ih, x, y + ih - r);
+    shape.lineTo(x, y + r);
+    shape.quadraticCurveTo(x, y, x + r, y);
+
+    const g = new T.ExtrudeGeometry(shape, {
+      depth: id,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 3,
+      curveSegments: 8
+    });
+    g.center();
+    return g;
+  }
+
+  const geoFactory = {
+    b: s => createRoundedBox(s[0], s[1], s[2]),
+    c: s => new T.CylinderGeometry(...s, 40),
+    s: s => new T.SphereGeometry(s[0], 40, 28),
+    t: s => new T.TorusGeometry(s[0], s[1], 14, 40)
+  };
+
+  function makeMaterial(color, matType = "plastic") {
+    const base = { color: new T.Color(color).convertSRGBToLinear(), transparent: true, opacity: 1, envMapIntensity: 1.0 };
+    if (matType === "rubber") {
+      return new T.MeshPhysicalMaterial({ ...base, roughness: 0.92, metalness: 0.02, clearcoat: 0.0, envMapIntensity: 0.45 });
+    }
+    if (matType === "chrome") {
+      return new T.MeshPhysicalMaterial({ ...base, roughness: 0.1, metalness: 0.95, clearcoat: 0.4, clearcoatRoughness: 0.08, envMapIntensity: 1.4 });
+    }
+    if (matType === "metal") {
+      return new T.MeshPhysicalMaterial({ ...base, roughness: 0.32, metalness: 0.72, clearcoat: 0.25, clearcoatRoughness: 0.2 });
+    }
+    if (matType === "glass") {
+      return new T.MeshPhysicalMaterial({ ...base, roughness: 0.08, metalness: 0.05, opacity: 0.55, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.5 });
+    }
+    if (matType === "led") {
+      return new T.MeshPhysicalMaterial({
+        ...base, roughness: 0.12, metalness: 0.0,
+        emissive: new T.Color(color).convertSRGBToLinear(), emissiveIntensity: 0.6,
+        clearcoat: 1.0, clearcoatRoughness: 0.05
+      });
+    }
+    return new T.MeshPhysicalMaterial({
+      ...base, roughness: 0.25, metalness: 0.1,
+      clearcoat: 1.0, clearcoatRoughness: 0.12, envMapIntensity: 0.55
+    });
+  }
+
+  const lin = hex => new T.Color(hex).convertSRGBToLinear();
+
+  function buildToy(toy) {
+    const g = new T.Group();
+    g.userData.parts = toy.parts.map((p, partIndex) => {
+      const part = new T.Group();
+      part.userData.partIndex = partIndex;
+      for (const { k, c, s, p: pos, r: rot, m, roll } of p.shapes) {
+        const mesh = new T.Mesh(geoFactory[k](s), makeMaterial(c, m));
+        mesh.position.set(...pos);
+        if (rot) mesh.rotation.set(...rot);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.partIndex = partIndex;
+        mesh.userData.roll = roll;
+        mesh.userData.color = c;
+        mesh.userData.baseOpacity = m === "glass" ? 0.55 : 1;
+        mesh.userData.baseEmissive = m === "led" ? c : 0x000000;
+        mesh.userData.baseEmissiveIntensity = m === "led" ? 0.6 : 0;
+        part.add(mesh);
+      }
+      g.add(part);
+      return part;
+    });
+    return g;
+  }
+
+  const models = toys.map(buildToy);
+
+  /* ---------- WebGL Thumbnails ---------- */
+  function makeThumbnails() {
+    const prevW = canvas.width || 480;
+    const prevH = canvas.height || 360;
+    const prevAspect = cam.aspect;
+    const wasVisible = pedestalGroup.visible;
+
+    pedestalGroup.visible = false;
+    renderer.setSize(480, 360, false);
+    cam.aspect = 4 / 3;
+    cam.updateProjectionMatrix();
+
+    const urls = [];
+    models.forEach((m, i) => {
+      accentLight.color.set(toys[i].color);
+      m.rotation.set(0, 0.58, 0);
+      m.position.set(0, 0, 0);
+      scene.add(m);
+      cam.position.set(0, 2.0, 6.8);
+      cam.lookAt(0, 0, 0);
+      renderer.render(scene, cam);
+      urls.push(canvas.toDataURL("image/png"));
+      scene.remove(m);
+    });
+
+    pedestalGroup.visible = wasVisible;
+    renderer.setSize(prevW, prevH, false);
+    cam.aspect = prevAspect;
+    cam.updateProjectionMatrix();
+    return urls;
+  }
+
+  /* ---------- Interactive State ---------- */
+  let cur = 0;
+  let open = false;
+  let targetSpread = 0;
+  let spread = 0;
+  let slide = 1;
+  let dir = 1;
+  let sel = -1;
+  let spin = true;
+
+  let targetYaw = 0.62, yaw = 0.62;
+  let targetPitch = 0.24, pitch = 0.24;
+  let targetZoom = 1, zoom = 1;
+  const DEFAULT_YAW = 0.62, DEFAULT_PITCH = 0.24, DEFAULT_ZOOM = 1;
+
+  const activePointers = new Map();
+  let lastPinchDist = null;
+  let dragStartPos = null;
+  let movedDistance = 0;
+
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const raycaster = new T.Raycaster();
+  const pointerNdc = new T.Vector2();
+  const tagVec = new T.Vector3();
+  const targetColor = new T.Color(toys[0].color);
+  const currentAccentColor = new T.Color(toys[0].color);
+
+  /* ---------- Populate Showroom Grid ---------- */
+  const thumbnails = makeThumbnails();
+  toys.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "toy-card glass rounded-2xl p-2 flex flex-col gap-2 text-left cursor-pointer";
+    b.style.setProperty("--card-c", t.color);
+    b.setAttribute("aria-label", `View ${t.name}`);
+    b.innerHTML = `
+      <div class="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black/25 border border-white/5 flex items-center justify-center">
+        <img alt="${t.name}" src="${thumbnails[i]}" class="w-full h-full object-contain">
+        <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-black/55 text-slate-200 border border-white/10">${t.parts.length}p</span>
+      </div>
+      <div class="flex items-center justify-between px-1">
+        <span class="font-display font-semibold text-xs text-white truncate">${t.name}</span>
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.color}; box-shadow:0 0 8px ${t.color}88"></span>
+      </div>
+    `;
+    b.onclick = () => {
+      if (i !== cur) go(i, i > cur ? 1 : -1);
+      $("stage").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    };
+    b.addEventListener("pointermove", e => {
+      if (calm || e.pointerType !== "mouse") return;
+      const r = b.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      b.style.transform = `perspective(700px) rotateY(${px * 12}deg) rotateX(${-py * 12}deg) translateY(-4px)`;
+    });
+    b.addEventListener("pointerleave", () => { b.style.transform = ""; });
+    $("grid").append(b);
   });
-  return g;
-}
-function world(renderer){
-  const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,4/3,.1,100);
-  scene.add(new T.HemisphereLight(0xffffff,0x334066,.85));
-  const sun=new T.DirectionalLight(0xffffff,.7);sun.position.set(4,6,5);scene.add(sun);
-  return{scene,cam};
-}
-const aim=(cam,d)=>{cam.position.set(0,d*.3,d);cam.lookAt(0,0,0)};
-const renderer=new T.WebGLRenderer({canvas:$("view"),antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-const{scene,cam}=world();
-const models=toys.map(build);
-// toy pictures for the grid
-renderer.setSize(400,300,false);
-models.forEach((m,i)=>{
-  m.rotation.y=.6;scene.add(m);aim(cam,6.6);renderer.render(scene,cam);
-  const b=document.createElement("button");
-  b.innerHTML=`<img alt="" src="${renderer.domElement.toDataURL()}">${toys[i].name}`;
-  b.onclick=()=>{go(i,i>cur?1:-1);$("stage").scrollIntoView({block:"start"})};
-  $("grid").append(b);scene.remove(m);
-});
-let cur=0,open=false,spread=0,slide=1,dir=1,yaw=.6,drag=null,sel=-1;
-function go(i,d){
-  scene.remove(models[cur]);cur=(i+6)%6;dir=d;slide=0;sel=-1;spread=0;open=false;
-  scene.add(models[cur]);
-  const t=toys[cur];
-  $("name").textContent=t.name;$("stage").style.setProperty("--c",t.color);
-  $("parts").replaceChildren(...t.parts.map((p,k)=>{const b=document.createElement("button");b.textContent=p.name;b.onclick=()=>pick(k);return b}));
-  [...$("grid").children].forEach((b,k)=>b.setAttribute("aria-current",k===cur));
-  refresh();
-}
-function pick(k){sel=sel===k?-1:k;if(sel>=0)open=true;refresh()}
-function refresh(){
-  $("explode").textContent=open?"🔩 Put Together":"🔧 Show Parts";
-  $("info").textContent=sel>=0?toys[cur].parts[sel].name+": "+toys[cur].parts[sel].info:`${toys[cur].parts.length} parts. Tap a name to learn about it.`;
-  [...$("parts").children].forEach((b,k)=>b.setAttribute("aria-pressed",k===sel));
-  models[cur].userData.parts.forEach((p,k)=>p.children.forEach(m=>m.material.emissive.setHex(k===sel?0x777700:0)));
-}
-$("explode").onclick=()=>{open=!open;if(!open)sel=-1;refresh()};
-$("prev").onclick=()=>go(cur-1,-1);
-$("next").onclick=()=>go(cur+1,1);
-addEventListener("keydown",e=>{if(e.key==="ArrowLeft")go(cur-1,-1);if(e.key==="ArrowRight")go(cur+1,1)});
-const v=$("view");
-v.onpointerdown=e=>{drag=e.clientX;v.setPointerCapture(e.pointerId)};
-v.onpointermove=e=>{if(drag!==null){yaw+=(e.clientX-drag)*.01;drag=e.clientX}};
-v.onpointerup=v.onpointercancel=()=>drag=null;
-let w=0,h=0;
-const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-go(0,1);
-(function loop(){
-  requestAnimationFrame(loop);
-  if(v.clientWidth!==w||v.clientHeight!==h){w=v.clientWidth;h=v.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-  spread+=((open?1:0)-spread)*.08;slide+=(1-slide)*.07;
-  if(drag===null&&!calm)yaw+=.006;
-  const m=models[cur];
-  m.rotation.y=yaw+(1-slide)*dir*3;m.position.x=(1-slide)*dir*7;
-  m.userData.parts.forEach((p,k)=>p.position.set(...toys[cur].parts[k].away.map(n=>n*spread*.8)));
-  aim(cam,Math.max(9,8.2/cam.aspect)*(1+spread*.3));
-  renderer.render(scene,cam);
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function go(i, d) {
+    stopTour(); stopGame();
+    scene.remove(models[cur]);
+    cur = (i + toys.length) % toys.length;
+    dir = d;
+    slide = 0;
+    sel = -1;
+    open = false;
+    targetSpread = 0;
+    spread = 0;
+    scene.add(models[cur]);
+
+    const t = toys[cur];
+    document.documentElement.style.setProperty("--c", t.color);
+    targetColor.set(t.color);
+
+    $("name").textContent = t.name;
+    $("counter").textContent = `${pad2(cur + 1)} / ${pad2(toys.length)}`;
+    $("part-count-badge").textContent = `${t.parts.length} parts`;
+
+    $("parts").replaceChildren(...t.parts.map((p, k) => {
+      const btn = document.createElement("button");
+      btn.textContent = p.name;
+      btn.className = "px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all duration-200 border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 hover:border-white/30 cursor-pointer";
+      btn.onclick = () => pick(k);
+      return btn;
+    }));
+
+    [...$("grid").children].forEach((b, k) => b.setAttribute("aria-current", k === cur ? "true" : "false"));
+    refresh();
+  }
+
+  function pick(k) {
+    if (game) { guess(k); return; }
+    stopTour();
+    sel = sel === k ? -1 : k;
+    if (sel >= 0 && targetSpread < 0.85) {
+      open = true;
+      targetSpread = 1;
+    }
+    refresh();
+  }
+
+  function setExplode(val) {
+    targetSpread = Math.max(0, Math.min(1, val));
+    open = targetSpread > 0.5;
+    if (targetSpread > 0 && drive) { drive = false; toggleLook("drive", false); }
+    if (targetSpread === 0) { sel = -1; stopTour(); stopGame(); }
+    refresh();
+  }
+
+  function refresh() {
+    const pct = Math.round(targetSpread * 100);
+    $("explode-slider").value = pct;
+    $("explode-pct").textContent = `${pct}%`;
+    $("explode-icon").textContent = open ? "🔩" : "🔧";
+    $("explode-text").textContent = open ? "Put Together" : "Show Parts";
+    $("status-badge").textContent = targetSpread > 0.05 ? (targetSpread > 0.9 ? "Exploded" : "Opening") : "Assembled";
+
+    const toy = toys[cur];
+    if (sel >= 0) {
+      const p = toy.parts[sel];
+      $("selected-part-title").textContent = p.name;
+      $("selected-part-num").textContent = `${pad2(sel + 1)} / ${pad2(toy.parts.length)}`;
+      $("selected-part-num").classList.remove("hidden");
+      $("clear-part").classList.remove("hidden");
+      $("info").textContent = p.info;
+      $("part-tag-text").textContent = p.name;
+      $("part-tag").classList.add("visible");
+    } else {
+      $("selected-part-title").textContent = "All Parts";
+      $("selected-part-num").classList.add("hidden");
+      $("clear-part").classList.add("hidden");
+      $("info").textContent = `${toy.parts.length} parts. Click directly on the 3D toy or tap a pill below to highlight and inspect a part.`;
+      $("part-tag").classList.remove("visible");
+    }
+
+    [...$("parts").children].forEach((b, k) => {
+      const active = k === sel;
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+      b.style.background = active ? "var(--accent)" : "";
+      b.style.color = active ? "#0f142a" : "";
+      b.style.borderColor = active ? "var(--accent)" : "";
+      b.style.boxShadow = active ? "0 0 16px color-mix(in srgb, var(--accent) 45%, transparent)" : "";
+    });
+  }
+
+  /* ---------- Paint, Drive, Sound, Tour, Game ---------- */
+  const PAINT = [R, 0xff8c24, N, U, 0x9b66ff, R];
+  const SWATCHES = [["Red", R], ["Orange", 0xff8c24], ["Yellow", Y], ["Green", N], ["Blue", U], ["Purple", 0x9b66ff], ["Pink", 0xff5fa2]];
+  models.forEach((m, i) => m.traverse(o => {
+    if (o.isMesh && o.userData.color === PAINT[i]) o.userData.paint = true;
+  }));
+  SWATCHES.forEach(([label, hex]) => {
+    const b = document.createElement("button");
+    b.className = "w-6 h-6 rounded-full border border-white/40 hover:scale-110 transition cursor-pointer";
+    b.style.background = "#" + hex.toString(16).padStart(6, "0");
+    b.setAttribute("aria-label", "Paint " + label);
+    b.onclick = () => models[cur].traverse(o => { if (o.userData.paint) o.material.color.copy(lin(hex)); });
+    $("paints").append(b);
+  });
+
+  function toggleLook(id, on) {
+    $(id).setAttribute("aria-pressed", on ? "true" : "false");
+    $(id).style.background = on ? "var(--accent)" : "";
+    $(id).style.color = on ? "#0f142a" : "";
+  }
+
+  let drive = false, speed = 0, travel = 0;
+  $("drive").onclick = () => { drive = !drive; toggleLook("drive", drive); if (drive) stopModes(); if (drive) setExplode(0); };
+
+  // Road stripes that rush past while driving
+  const road = new T.Group();
+  const stripeMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+  for (let i = 0; i < 12; i++) {
+    const stripe = new T.Mesh(new T.PlaneGeometry(0.55, 0.08), stripeMat);
+    stripe.rotation.x = -H;
+    stripe.userData = { x: (i % 6) - 3, z: i < 6 ? 1.6 : -1.6 };
+    road.add(stripe);
+  }
+  road.position.y = -2.19;
+  scene.add(road);
+
+  // Smoke and steam puffs
+  const PUFF_AT = [[-1.8, -0.15, 0], [-0.1, -0.5, 0.35], null, [-1.8, -0.35, 0.4], null, [1.1, 1.5, 0]];
+  const puffs = new T.Group();
+  const puffGeo = new T.SphereGeometry(0.13, 12, 8);
+  for (let i = 0; i < 10; i++) {
+    puffs.add(new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: 0xe8ecff, transparent: true, opacity: 0, depthWrite: false })));
+  }
+  scene.add(puffs);
+
+  let audio;
+  function beep(freq, at, len, type) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    const t = audio.currentTime + at;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + len);
+  }
+  $("horn").onclick = () => {
+    const tunes = [[[440, 0], [440, 0.2]], [[330, 0], [330, 0.15]], [[660, 0], [990, 0.12], [520, 0.24]],
+                   [[175, 0], [175, 0.35]], [[220, 0], [262, 0.15], [330, 0.3]], [[587, 0], [740, 0], [587, 0.45], [740, 0.45]]];
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      tunes[cur].forEach(([f, at]) => beep(f, at, 0.35, cur === 2 ? "sine" : "sawtooth"));
+    } catch (e) { $("info").textContent = "Sound is not available in this browser."; }
+  };
+
+  let tourTimer = null;
+  function stopTour() { clearInterval(tourTimer); tourTimer = null; toggleLook("tour", false); }
+  $("tour").onclick = () => {
+    if (tourTimer) { stopTour(); sel = -1; refresh(); return; }
+    stopModes();
+    toggleLook("tour", true);
+    let k = 0;
+    const step = () => { sel = k++ % toys[cur].parts.length; open = true; targetSpread = 1; refresh(); };
+    step();
+    tourTimer = setInterval(step, 2800);
+  };
+
+  let game = null;
+  function stopGame() {
+    if (!game) return;
+    clearTimeout(game.timer); game = null; toggleLook("game", false); $("parts").style.display = "";
+  }
+  function ask() {
+    sel = -1; refresh();
+    let k;
+    do { k = Math.floor(Math.random() * toys[cur].parts.length); } while (k === game.target);
+    game.target = k; game.locked = false;
+    $("selected-part-title").textContent = "Tap the " + toys[cur].parts[k].name;
+    $("info").textContent = `Score ${game.score}. Tap that part on the 3D toy.`;
+  }
+  function guess(k) {
+    if (game.locked) return;
+    if (k !== game.target) { $("info").textContent = `That is the ${toys[cur].parts[k].name}. Try again. Score ${game.score}.`; return; }
+    game.locked = true; game.score++;
+    sel = k; refresh();
+    $("info").textContent = `✅ Correct! Score ${game.score}. ${toys[cur].parts[k].info}`;
+    game.timer = setTimeout(ask, 1600);
+  }
+  function startGame() {
+    game = { score: 0, target: -1 };
+    toggleLook("game", true); $("parts").style.display = "none";
+    setExplode(1); ask();
+  }
+  $("game").onclick = () => {
+    if (game) { stopGame(); sel = -1; refresh(); return; }
+    stopModes(); startGame();
+  };
+  function stopModes() {
+    stopTour(); stopGame();
+    if (drive && !$("drive").matches(":focus")) { drive = false; toggleLook("drive", false); }
+    sel = -1; refresh();
+  }
+
+  /* ---------- UI Event Bindings ---------- */
+  $("explode").onclick = () => setExplode(targetSpread > 0.5 ? 0 : 1);
+  $("explode-slider").addEventListener("input", e => setExplode(Number(e.target.value) / 100));
+  $("clear-part").onclick = () => { sel = -1; refresh(); };
+  $("spin").onclick = () => {
+    spin = !spin;
+    $("spin").setAttribute("aria-pressed", spin ? "true" : "false");
+    $("spin-icon").textContent = spin ? "⏸" : "▶";
+    $("spin-text").textContent = spin ? "Spin" : "Paused";
+  };
+  function resetCamera() {
+    targetYaw = DEFAULT_YAW;
+    targetPitch = DEFAULT_PITCH;
+    targetZoom = DEFAULT_ZOOM;
+  }
+  $("reset-view").onclick = resetCamera;
+  $("prev").onclick = () => go(cur - 1, -1);
+  $("next").onclick = () => go(cur + 1, 1);
+
+  window.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.key === " " && e.target.tagName === "BUTTON") return;
+    if (e.key === "d" || e.key === "D") $("drive").click();
+    if (e.key === "ArrowLeft") go(cur - 1, -1);
+    else if (e.key === "ArrowRight") go(cur + 1, 1);
+    else if (e.key === " ") { e.preventDefault(); setExplode(targetSpread > 0.5 ? 0 : 1); }
+    else if (e.key === "r" || e.key === "R") resetCamera();
+  });
+
+  /* ---------- Pointer Drag, Pinch Zoom & Raycast Part Selection ---------- */
+  canvas.addEventListener("pointerdown", e => {
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      dragStartPos = { x: e.clientX, y: e.clientY };
+      movedDistance = 0;
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      movedDistance += Math.hypot(dx, dy);
+      targetYaw += dx * 0.009;
+      targetPitch = Math.max(-0.35, Math.min(1.05, targetPitch + dy * 0.0065));
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist !== null) {
+        targetZoom = Math.max(0.65, Math.min(1.6, targetZoom + (lastPinchDist - dist) * 0.004));
+      }
+      lastPinchDist = dist;
+    }
+  });
+
+  function onPointerEnd(e) {
+    if (activePointers.size === 1 && dragStartPos && movedDistance < 6) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, cam);
+      const hits = raycaster.intersectObjects(models[cur].children, true);
+      if (hits.length > 0 && typeof hits[0].object.userData.partIndex === "number") {
+        pick(hits[0].object.userData.partIndex);
+      }
+    }
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) lastPinchDist = null;
+  }
+  canvas.addEventListener("pointerup", onPointerEnd);
+  canvas.addEventListener("pointercancel", onPointerEnd);
+
+  canvas.addEventListener("wheel", e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    targetZoom = Math.max(0.65, Math.min(1.6, targetZoom + e.deltaY * 0.0009));
+  }, { passive: false });
+
+  /* ---------- Responsive Resize ---------- */
+  let w = 0, h = 0;
+  function resize() {
+    const cw = canvas.clientWidth;
+    const ch = canvas.clientHeight;
+    if (cw === w && ch === h) return;
+    w = cw;
+    h = ch;
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  }
+
+  /* ---------- Render Loop ---------- */
+  go(0, 1);
+  const clock = new T.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    resize();
+
+    const elapsed = clock.getElapsedTime();
+
+    currentAccentColor.lerp(targetColor, 0.08);
+    accentLight.color.copy(currentAccentColor);
+    ringMat.color.copy(currentAccentColor);
+
+    spread += (targetSpread - spread) * 0.1;
+    slide += (1 - slide) * 0.08;
+
+    if (activePointers.size === 0 && spin && !calm) {
+      targetYaw += 0.0045;
+    }
+
+    yaw += (targetYaw - yaw) * 0.1;
+    pitch += (targetPitch - pitch) * 0.1;
+    zoom += (targetZoom - zoom) * 0.1;
+
+    const m = models[cur];
+    const activeToy = toys[cur];
+
+    // Idle animations
+    let bobY = 0;
+    if (!calm) {
+      if (activeToy.name === "Airplane") {
+        bobY = Math.sin(elapsed * 2.0) * 0.14;
+        if (m.userData.parts[2]) m.userData.parts[2].children[0].rotation.x += 0.24;
+      } else if (activeToy.name === "Robot") {
+        bobY = Math.sin(elapsed * 1.8) * 0.08;
+      } else if (spread < 0.08) {
+        bobY = Math.sin(elapsed * 1.5) * 0.035;
+      }
+      outerRing.rotation.z = elapsed * 0.12;
+    }
+
+    m.rotation.y = yaw + (1 - slide) * dir * 2.4;
+    m.position.x = (1 - slide) * dir * 6.5;
+    m.position.y = bobY + spread * 0.25;
+
+    speed += ((drive ? 1 : 0) - speed) * 0.05;
+    travel += speed * 0.09;
+    stripeMat.opacity = activeToy.name === "Airplane" || activeToy.name === "Robot" ? 0 : speed * 0.5;
+    road.rotation.y = m.rotation.y;
+    road.children.forEach(st => st.position.set(((st.userData.x - travel + 3) % 6 + 6) % 6 - 3, 0, st.userData.z));
+    if (speed > 0.01) {
+      m.traverse(o => { if (o.userData.roll) o.rotation.z -= speed * 0.22; });
+      if (activeToy.name === "Airplane") m.userData.parts[2].children[0].rotation.x += speed * 0.4;
+      else if (activeToy.name !== "Robot") m.position.y += Math.sin(elapsed * 22) * 0.012 * speed;
+    }
+    // Robot swings its arms while driving
+    [5, 6].forEach((k, n) => {
+      if (activeToy.name === "Robot") m.userData.parts[k].rotation.x = Math.sin(elapsed * 6 + n * Math.PI) * 0.45 * speed;
+    });
+    puffs.position.copy(m.position);
+    puffs.rotation.copy(m.rotation);
+    puffs.children.forEach((puff, i) => {
+      const from = PUFF_AT[cur];
+      puff.visible = !!from && speed > 0.05;
+      if (!puff.visible) return;
+      const age = (elapsed * 0.9 + i / 10) % 1;
+      const chimney = activeToy.name === "Train";
+      puff.position.set(from[0] - age * (chimney ? 0.8 : 1.4), from[1] + age * (chimney ? 1.3 : 0.35), from[2]);
+      puff.scale.setScalar(0.5 + age * 1.6);
+      puff.material.opacity = (1 - age) * 0.45 * speed;
+    });
+
+    const pulse = 0.55 + Math.sin(elapsed * 5.2) * 0.28;
+    const robotBlink = 0.35 + Math.sin(elapsed * 3.8) * 0.35;
+
+    m.userData.parts.forEach((p, k) => {
+      const delay = (k / activeToy.parts.length) * 0.14;
+      const s = Math.max(0, Math.min(1, (spread - delay * spread) / (1 - delay || 1)));
+      p.position.set(...activeToy.parts[k].away.map(n => n * s * 0.85));
+
+      const isSelected = k === sel;
+      const hasSelection = sel >= 0;
+
+      p.children.forEach(mesh => {
+        const mat = mesh.material;
+        const baseOp = mesh.userData.baseOpacity ?? 1;
+        const targetOpacity = hasSelection ? (isSelected ? baseOp : 0.24) : baseOp;
+        mat.opacity += (targetOpacity - mat.opacity) * 0.14;
+        mat.depthWrite = mat.opacity > 0.45;
+
+        if (isSelected) {
+          mat.emissive.setHex(0xffd45c).convertSRGBToLinear();
+          mat.emissiveIntensity = pulse;
+        } else if (activeToy.name === "Robot" && (k === 1 || k === 2) && !calm) {
+          mat.emissive.setHex(k === 1 ? 0x62d4ff : 0xff4b4b).convertSRGBToLinear();
+          mat.emissiveIntensity = k === 1 ? 0.5 + robotBlink * 0.25 : Math.max(0.18, robotBlink);
+        } else {
+          mat.emissive.setHex(mesh.userData.baseEmissive ?? 0x000000).convertSRGBToLinear();
+          mat.emissiveIntensity = mesh.userData.baseEmissiveIntensity ?? 0;
+        }
+      });
+    });
+
+    const baseDist = Math.max(8.4, 7.6 / Math.max(cam.aspect, 0.75));
+    const dist = baseDist * zoom * (1 + spread * 0.28);
+    cam.position.set(0, Math.sin(pitch) * dist + 0.15, Math.cos(pitch) * dist);
+    cam.lookAt(0, -0.1, 0);
+
+    // Update floating 3D-projected part label
+    if (sel >= 0 && m.userData.parts[sel] && w > 0 && h > 0) {
+      const box = new T.Box3().setFromObject(m.userData.parts[sel]);
+      box.getCenter(tagVec);
+      tagVec.y = box.max.y + 0.22;
+      tagVec.project(cam);
+      const tag = $("part-tag");
+      tag.style.left = `${(tagVec.x * 0.5 + 0.5) * w}px`;
+      tag.style.top = `${(-tagVec.y * 0.5 + 0.5) * h}px`;
+    }
+
+    renderer.render(scene, cam);
+  }
+
+  window.onload = function () {
+    animate();
+  };
 })();
 </script>
 </body>
