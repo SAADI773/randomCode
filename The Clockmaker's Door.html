@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Clockmaker's Door</title>
+<meta name="claude:search" content="A one-screen story game of endless questions in a mysterious clockmaker's house, with four answers to pick each time and a hidden rule that opens the door. It has an animated clock intro and a day and night mode with a moving sky.">
+<style>
+:root{--top:#090b24;--bot:#3b2458;--hill:#120d22;--card:rgba(24,20,44,.78);--ink:#f3eee2;--dim:#b7adcc;--gold:#ffcd6b;--line:rgba(255,255,255,.16)}
+:root[data-mode=day]{--top:#6fc3f7;--bot:#ffe3bd;--hill:#4f9a72;--card:rgba(255,253,247,.85);--ink:#2a2238;--dim:#5f5570;--gold:#9a5b00;--line:rgba(60,40,20,.18)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:56px 12px 24px;overflow-x:hidden;background:linear-gradient(var(--top),var(--bot)) fixed;color:var(--ink);font:16px/1.45 Georgia,serif}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+.sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.sky i{position:absolute;display:block;border-radius:50%}
+.star{width:3px;height:3px;background:#fff;animation:tw 3s infinite alternate}
+@keyframes tw{to{opacity:.1;transform:scale(.5)}}
+.orb{top:9%;right:9%;width:76px;height:76px;box-shadow:inset -18px 8px 0 #f4ecc8,0 0 50px rgba(244,236,200,.35)}
+[data-mode=day] .orb{background:#ffd34d;box-shadow:0 0 70px 24px rgba(255,211,77,.7)}
+.cloud{width:120px;height:34px;left:-160px;background:#fff;opacity:0;box-shadow:30px -16px 0 4px #fff,62px -4px 0 0 #fff;animation:drift 45s linear infinite}
+[data-mode=day] .cloud{opacity:.8}[data-mode=day] .star{display:none}
+@keyframes drift{to{transform:translateX(calc(100vw + 260px))}}
+.gear{position:absolute;fill:none;stroke:var(--gold);opacity:.22;animation:spin 30s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hills{position:absolute;bottom:0;width:100%;height:24vh;fill:var(--hill)}
+</style>
+<div class="sky" id="sky">
+<i class="orb"></i>
+<i class="cloud" style="top:14%"></i><i class="cloud" style="top:34%;animation-delay:-22s"></i><i class="cloud" style="top:62%;animation-delay:-35s"></i>
+<svg class="gear" style="left:-70px;top:12%" width="200" height="200" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" stroke-width="12" stroke-dasharray="9 6"/><circle cx="50" cy="50" r="12" stroke-width="5"/></svg>
+<svg class="gear" style="right:-60px;bottom:14%;animation-direction:reverse" width="170" height="170" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" stroke-width="12" stroke-dasharray="9 6"/><circle cx="50" cy="50" r="12" stroke-width="5"/></svg>
+<svg class="hills" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 18Q18 2 36 17T70 14T100 12V30H0Z" opacity=".65"/><path d="M0 26Q25 12 50 24T100 21V30H0Z"/></svg>
+</div>
+<style>
+#mode{position:fixed;top:12px;right:12px;z-index:4;padding:7px 14px;border-radius:30px;border:1px solid var(--line);background:var(--card);font-size:.9rem}
+#intro{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;background:linear-gradient(var(--top),var(--bot));transition:opacity .8s,transform .8s}
+#intro.gone{opacity:0;transform:scale(1.25);pointer-events:none}
+#intro svg{width:min(190px,48vw);fill:none;stroke:var(--gold);stroke-linecap:round}
+.ring{stroke-dasharray:290;animation:draw 1.8s ease both}
+@keyframes draw{from{stroke-dashoffset:290}}
+.hand{transform-origin:50px 50px;animation:turn 2.6s cubic-bezier(.3,.7,.2,1) both}
+@keyframes turn{from{transform:rotate(-1080deg)}}
+.rise{animation:rise 1s 1.4s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+#intro h2{margin:0;color:var(--ink);font-size:1.8rem}
+.go{padding:12px 38px;border-radius:30px;border:0;background:var(--gold);color:var(--top);font-weight:bold}
+[data-mode=day] .go{color:#fff}
+</style>
+<button id="mode" type="button">☀️ Day</button>
+<div id="intro">
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46" stroke-width="3"/><path stroke-width="3" d="M50 8v6M92 50h-6M50 92v-6M8 50h6"/><path class="hand" stroke-width="4" d="M50 50L47 27"/><path class="hand" stroke-width="2" style="animation-duration:3s" d="M50 50V15"/><circle cx="50" cy="50" r="3" fill="currentColor"/></svg>
+<h2 class="rise">The Clockmaker's Door</h2>
+<p class="rise" style="margin:0">Every answer turns a gear. Only a thinker finds the way out.</p>
+<button class="go rise" id="begin">Start</button>
+</div>
+<style>
+main{position:relative;z-index:1;width:100%;max-width:540px;padding:20px;border-radius:22px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(8px);box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center}
+h1{margin:0 0 10px;font-size:1.3rem;color:var(--gold)}
+#story{margin:0;text-align:left;min-height:4.4em}
+#story::first-letter{color:var(--gold);font-size:1.7em;font-weight:bold}
+#q{font-size:1.12rem;font-style:italic;min-height:3em;margin:10px 0}
+.fade{animation:in .5s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+#answers{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#answers button{min-height:56px;padding:8px;border-radius:12px;border:1px solid var(--line);background:rgba(128,128,128,.12);line-height:1.25}
+#answers button:hover,#answers button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+#next,#again{margin-top:12px;width:100%}
+#next:disabled{opacity:.35;cursor:default}
+#hint{margin:8px 0 0;min-height:1.4em;font-size:.88rem;color:var(--dim)}
+</style>
+<main id="game" inert>
+<h1>The Clockmaker's Door</h1>
+<p id="story"></p>
+<p id="q" aria-live="polite"></p>
+<div id="answers"></div>
+<button class="go" id="next" disabled>Next Question →</button>
+<p id="hint" aria-live="polite"></p>
+<button class="go" id="again" hidden>Wind the clock again</button>
+</main>
+<script>
+// Story first letters spell MATCH THE FIRST: pick the answer with the same first letter, 7 times in a row.
+// [story, question, four answers]; the first answer is the matching one
+const S=[
+["Midnight is one minute away, and the only door has no handle.","What will you do first?",["Move the clock hands","Knock on the door","Call for help","Sit and wait"]],
+["A voice inside the walls asks questions and waits, very patiently.","How will you reply to it?",["Ask its name","Stay silent","Shout back","Walk away"]],
+["Ticking comes from under the floorboards each time you choose.","Where will you look?",["Toward the floor","Behind the curtain","Inside the wall","Up the stairs"]],
+["Crooked in the hall hangs a mirror. Your reflection moves before you do.","What about the mirror?",["Cover it","Break it","Stare at it","Turn away"]],
+["Heavy rain taps the window, yet the glass outside is perfectly dry.","What will you do at the window?",["Hold your hand to it","Open it wide","Draw the curtain","Listen closely"]],
+["Twelve candles burn. Each one you pass relights the one behind you.","Which light do you choose?",["Take one candle","Blow them all out","Walk in the dark","Count the flames"]],
+["Hanging on the wall are thirteen keys, and there is no lock.","Which key is yours?",["Heavy iron key","Small brass key","The missing key","None of them"]],
+["Every swing of the great pendulum says yes, then no, then yes.","What will you do with it?",["End its swinging","Ride along with it","Push it harder","Count to ten"]],
+["Faded pages of a diary all stop in the middle of a sentence.","What will you do with the diary?",["Finish the line","Tear out a page","Read it aloud","Close the book"]],
+["In the next room, which looks just like this one, someone laughs.","Will you go in?",["I will go in","Only after you","Call out first","Never"]],
+["Rolled on the table lies a map of the house. It is a circle.","Where on the map will you go?",["Right to the edge","Back to the start","Through the middle","Nowhere at all"]],
+["Small footprints in the dust go round and round. They are yours.","What about the footprints?",["Step somewhere new","Follow them","Wipe them away","Measure them"]],
+["There is a note pinned to the door: \"I was never locked.\"","Do you believe it?",["Try the door","Believe nothing","Read it again","Laugh at it"]]];
+const V=["open","break","follow","trust","wake","count","hide","forget","name","touch"];
+const N=["the silver clock","the second mirror","the quiet stairs","the glass key","the sleeping bird","the empty chair","the blue candle","the last page","your shadow","the voice"];
+let st={i:0,streak:0,last:null,pick:null,order:[],began:false,done:false,mode:null};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+function mix(){const a=[0,1,2,3];for(let k=3;k;k--){const j=rnd(k+1);[a[k],a[j]]=[a[j],a[k]]}return a}
+function question(){
+  const s=S[st.i%13];
+  if(st.last===null)return s[1];
+  if(st.i<13)return "You chose \u201c"+st.last+".\u201d "+s[1];
+  return "After \u201c"+st.last+",\u201d will you "+V[(st.i*7)%10]+" "+N[(st.i*3+st.last.length)%10]+"?";
+}
+function show(){
+  const s=S[st.i%13];
+  $("story").textContent=s[0];$("q").textContent=question();
+  for(const e of[$("story"),$("q"),$("answers")]){e.classList.remove("fade");void e.offsetWidth;e.classList.add("fade")}
+  $("answers").replaceChildren(...st.order.map(k=>{
+    const b=document.createElement("button");b.textContent=s[2][k];b.setAttribute("aria-pressed",st.pick===k);
+    b.onclick=()=>{st.pick=k;[...$("answers").children].forEach(c=>c.setAttribute("aria-pressed",c===b));$("next").disabled=false};
+    return b}));
+  $("next").disabled=st.pick===null;
+  $("hint").textContent=st.streak>=3?"The gears are slowing…":(st.i>=13?"Scratched on the wall: \u201cRead how each story begins.\u201d":"");
+  if(st.done)end();
+}
+function end(){
+  $("story").textContent="The clocks strike twelve. The door swings open, because you stopped guessing and started thinking. You step out into the morning.";
+  $("q").textContent="You found the way out.";
+  $("answers").hidden=$("next").hidden=true;$("hint").textContent="";$("again").hidden=false;
+}
+$("next").onclick=()=>{
+  if(st.pick===null||st.done)return;
+  st.streak=st.pick===0?st.streak+1:0;
+  st.last=S[st.i%13][2][st.pick];
+  if(st.streak>=7){st.done=true;setMode("day");end();return}
+  st.i++;st.pick=null;st.order=mix();show();
+};
+$("again").onclick=()=>{Object.assign(st,{i:0,streak:0,last:null,pick:null,order:mix(),done:false});$("answers").hidden=$("next").hidden=false;$("again").hidden=true;show()};
+function setMode(m){st.mode=m;document.documentElement.dataset.mode=m;$("mode").textContent=m==="day"?"🌙 Night":"☀️ Day"}
+$("mode").onclick=()=>setMode(st.mode==="day"?"night":"day");
+function enter(){st.began=true;$("intro").classList.add("gone");$("intro").inert=true;$("game").inert=false}
+$("begin").onclick=enter;
+for(let k=0;k<60;k++){const d=document.createElement("i");d.className="star";d.style.cssText=`left:${rnd(100)}%;top:${rnd(75)}%;animation-delay:${rnd(30)/10}s`;$("sky").prepend(d)}
+function start(d){
+  if(d&&d.order)st=d;else st.order=mix();
+  setMode(st.mode||"night");
+  if(st.began){$("intro").hidden=true;enter()}
+  show();
+}
+const h=window.claude?.hot;
+h?.snapshot(()=>st);
+h?.ready?h.ready(start):start(h?.data??{});
+</script>
+</body>
+</html>
