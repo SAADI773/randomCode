@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Particle Portrait</title>
+<meta name="claude:search" content="Upload a photo and see it rebuilt as a glowing particle point cloud on a black screen. Move your cursor or finger to scatter the dots, and they drift back into place. A photo to particles effect.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#cfd3d6;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;top:16px;pointer-events:none;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+#l{left:16px}#r{right:68px;text-align:right}
+#gear{position:fixed;top:12px;right:12px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;z-index:3}
+#bar{position:fixed;top:0;right:0;bottom:0;width:min(290px,86vw);overflow-y:auto;z-index:2;display:flex;flex-direction:column;gap:14px;padding:68px 18px 20px;background:rgba(12,12,15,.93);border-left:1px solid #2c2c33;transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s}
+#bar.open{transform:none;visibility:visible}
+h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b8f95;border-top:1px solid #2c2c33;padding-top:14px}
+button,.btn{font:inherit;color:#fff;background:#1c1c20;border:1px solid #555;border-radius:8px;padding:9px 14px;cursor:pointer}
+.btn{display:block;text-align:center;background:#fff;color:#000;border-color:#fff;font-weight:700}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+label.check{justify-content:flex-start}
+input[type=range]{width:140px;accent-color:#fff}
+input[type=color]{width:44px;height:28px;background:none;border:0;cursor:pointer}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modes button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:28px;height:28px;padding:0;border-radius:50%;background:var(--c)}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible+.btn{outline:2px solid #6af}
+#msg{position:fixed;left:0;right:0;top:45%;text-align:center;pointer-events:none;letter-spacing:.15em}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Particle picture"></canvas>
+<div class="hud" id="l">Subject<br><span id="name">none</span><br><br>Data points<br><span id="count">0</span></div>
+<div class="hud" id="r">Point cloud<br>Live feed</div>
+<div id="msg">UPLOAD A PHOTO<br>FROM SETTINGS (TOP RIGHT)<br>OR DROP IT ANYWHERE</div>
+<button id="gear" type="button" aria-label="Settings" aria-expanded="false" aria-controls="bar">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg>
+</button>
+<aside id="bar" aria-label="Settings">
+  <div><input type="file" id="file" accept="image/*"><label class="btn" for="file" id="uplabel" style="display:block">Upload photo</label></div>
+  <h2>Particle color</h2>
+  <div class="modes" id="modes">
+    <button type="button" data-m="white" aria-pressed="true">White</button>
+    <button type="button" data-m="single" aria-pressed="false">One color</button>
+    <button type="button" data-m="spectrum" aria-pressed="false">Spectrum</button>
+    <button type="button" data-m="photo" aria-pressed="false">Photo colors</button>
+  </div>
+  <div class="sw" id="sw"><button type="button" style="--c:#22e4ff" data-c="#22e4ff" aria-label="Cyan"></button><button type="button" style="--c:#4d7cff" data-c="#4d7cff" aria-label="Blue"></button><button type="button" style="--c:#b15cff" data-c="#b15cff" aria-label="Purple"></button><button type="button" style="--c:#ff4fa3" data-c="#ff4fa3" aria-label="Pink"></button><button type="button" style="--c:#ff4a4a" data-c="#ff4a4a" aria-label="Red"></button><button type="button" style="--c:#ffc233" data-c="#ffc233" aria-label="Gold"></button><button type="button" style="--c:#3dff8b" data-c="#3dff8b" aria-label="Green"></button></div>
+  <label>Pick any color <input type="color" id="pick" value="#22e4ff"></label>
+  <label class="check"><input type="checkbox" id="flow" checked> Moving spectrum</label>
+  <h2>Glow</h2>
+  <label>Strength <input type="range" id="glow" min="0" max="10" value="3"></label>
+  <h2>Particles</h2>
+  <label>Detail <input type="range" id="detail" min="140" max="480" value="340"></label>
+  <label>Dot size <input type="range" id="size" min="1" max="4" value="2"></label>
+  <label>Scatter <input type="range" id="force" min="1" max="10" value="5"></label>
+  <label class="check"><input type="checkbox" id="bg" checked> Remove background</label>
+  <button id="burst" type="button">Explode</button>
+</aside>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('c'),ctx=cv.getContext('2d');
+let W,H,dpr,frame,pts=[],img=null,mode='white',tint=[34,228,255];
+const layer=document.createElement('canvas'),lx=layer.getContext('2d');
+const small=document.createElement('canvas'),sx2=small.getContext('2d');
+const hues=Array.from({length:360},(_,h)=>[0,8,4].map(n=>{const k=(n+h/30)%12;return .6-.4*Math.max(-1,Math.min(k-3,9-k,1));}));
+const mouse={x:-1e4,y:-1e4,vx:0,vy:0};
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  W=cv.width=Math.round(innerWidth*dpr);H=cv.height=Math.round(innerHeight*dpr);
+  frame=ctx.createImageData(W,H);
+  layer.width=W;layer.height=H;
+  small.width=Math.ceil(W/6);small.height=Math.ceil(H/6);
+  build(false);
+}
+
+// Flood fill from the top and side edges to drop a fairly plain background
+function backgroundMask(d,w,h){
+  const out=new Uint8Array(w*h),stack=[];
+  const push=(i,from)=>{
+    if(out[i])return;
+    const a=i*4,b=from*4;
+    if(from!==i && Math.abs(d[a]-d[b])+Math.abs(d[a+1]-d[b+1])+Math.abs(d[a+2]-d[b+2])>24)return;
+    out[i]=1;stack.push(i);
+  };
+  for(let x=0;x<w;x++)push(x,x);
+  for(let y=0;y<h*.8;y++){push(y*w,y*w);push(y*w+w-1,y*w+w-1);}
+  while(stack.length){
+    const i=stack.pop(),x=i%w;
+    if(x>0)push(i-1,i);
+    if(x<w-1)push(i+1,i);
+    if(i>=w)push(i-w,i);
+    if(i<w*(h-1))push(i+w,i);
+  }
+  return out;
+}
+
+function build(scatter){
+  if(!img)return;
+  const long=+$('detail').value;
+  const s=long/Math.max(img.width,img.height);
+  const w=Math.max(1,Math.round(img.width*s)),h=Math.max(1,Math.round(img.height*s));
+  const off=document.createElement('canvas');off.width=w;off.height=h;
+  const o=off.getContext('2d',{willReadFrequently:true});
+  o.drawImage(img,0,0,w,h);
+  const d=o.getImageData(0,0,w,h).data;
+  const mask=$('bg').checked?backgroundMask(d,w,h):null;
+  const top=64*dpr,bottom=24*dpr;
+  const fit=Math.min(W*.94/w,(H-top-bottom)/h);
+  const ox=(W-w*fit)/2,oy=top+(H-top-bottom-h*fit)/2;
+  const next=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,k=i*4;
+    if(d[k+3]<40||(mask&&mask[i]))continue;
+    let r=d[k],g=d[k+1],b=d[k+2];
+    const lum=(.299*r+.587*g+.114*b)/255;
+    // dim areas get fewer dots
+    if(Math.random()>.3+lum*1.5)continue;
+    const edge=x>0&&x<w-1&&y>0&&(mask?(mask[i-1]||mask[i+1]||mask[i-w]):false);
+    const v=Math.min(255,35+Math.pow(lum,1.15)*235+(edge?90:0));
+    const hx=ox+(x+(Math.random()-.5)*.35)*fit,hy=oy+(y+(Math.random()-.5)*.35)*fit;
+    const old=pts[next.length];
+    next.push({hx,hy,r,g,b,v,hue:(x/w*200+y/h*260)|0,
+      x:scatter?Math.random()*W:(old?old.x:hx),
+      y:scatter?Math.random()*H:(old?old.y:hy),
+      vx:0,vy:0,
+      k:.012+Math.random()*.02,
+      ph:Math.random()*6.28});
+    // a few stray dots floating off the outline
+    if(edge&&Math.random()<.25){
+      const sx=hx+(Math.random()-.5)*30*dpr,sy=hy+(Math.random()-.7)*30*dpr;
+      next.push({hx:sx,hy:sy,x:scatter?Math.random()*W:sx,y:scatter?Math.random()*H:sy,r:r*.7,g:g*.7,b:b*.7,v:v*.7,hue:(x/w*200+y/h*260)|0,vx:0,vy:0,k:.008,ph:Math.random()*6.28});
+    }
+  }
+  pts=next;
+  $('count').textContent=pts.length.toLocaleString('en-US');
+}
+
+function tick(t){
+  const data=frame.data;
+  data.fill(0);
+  for(let i=3;i<data.length;i+=4)data[i]=255;
+  const R=80*dpr,R2=R*R,F=+$('force').value*.55*dpr,size=Math.max(1,Math.round(+$('size').value*dpr*.8));
+  const shift=$('flow').checked?t*.04:0;
+  for(const p of pts){
+    let cr,cg,cb;
+    if(mode==='photo'){cr=p.r;cg=p.g;cb=p.b;}
+    else if(mode==='white'){cr=cg=cb=p.v;}
+    else{
+      // lift dim dots so colors stay visible
+      const c=mode==='single'?tint:hues[((p.hue+shift)|0)%360];
+      const m=(20+p.v*.75)/(mode==='single'?255:1);
+      cr=c[0]*m;cg=c[1]*m;cb=c[2]*m;
+    }
+    const dx=p.x-mouse.x,dy=p.y-mouse.y,q=dx*dx+dy*dy;
+    if(q<R2){
+      const dist=Math.sqrt(q)||1,f=1-dist/R;
+      p.vx+=dx/dist*f*F+mouse.vx*f*.08;
+      p.vy+=dy/dist*f*F+mouse.vy*f*.08;
+    }
+    // spring back home
+    p.vx=(p.vx+(p.hx-p.x)*p.k)*.87;
+    p.vy=(p.vy+(p.hy-p.y)*p.k)*.87;
+    p.x+=p.vx;p.y+=p.vy;
+    const x=(p.x+Math.sin(t*.0015+p.ph)*.6*dpr)|0,y=(p.y+Math.cos(t*.0012+p.ph)*.6*dpr)|0;
+    if(x<0||y<0||x>=W-size||y>=H-size)continue;
+    for(let a=0;a<size;a++)for(let b=0;b<size;b++){
+      const n=((y+a)*W+x+b)*4;
+      data[n]+=cr;data[n+1]+=cg;data[n+2]+=cb;
+    }
+  }
+  mouse.vx*=.8;mouse.vy*=.8;
+  lx.putImageData(frame,0,0);
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  ctx.drawImage(layer,0,0);
+  const glow=+$('glow').value;
+  if(glow){
+    // bloom: shrink the frame, then add it back stretched and soft
+    sx2.drawImage(layer,0,0,small.width,small.height);
+    ctx.globalCompositeOperation='lighter';
+    let left=glow*.3;
+    while(left>0){ctx.globalAlpha=Math.min(1,left);ctx.drawImage(small,0,0,W,H);left-=1;}
+  }
+  requestAnimationFrame(tick);
+}
+
+function burst(power){
+  for(const p of pts){
+    const a=Math.random()*6.28,s=Math.random()*power*dpr;
+    p.vx+=Math.cos(a)*s;p.vy+=Math.sin(a)*s;
+  }
+}
+
+function load(file){
+  if(!file||!file.type.startsWith('image/'))return;
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+    img=im;pts=[];build(true);
+    $('name').textContent=file.name.slice(0,22);
+    $('uplabel').textContent='Change photo';
+    if(innerWidth<700)openBar(false);
+    $('msg').hidden=true;
+    URL.revokeObjectURL(url);
+  };
+  im.onerror=()=>{$('msg').hidden=false;$('msg').textContent='THAT IMAGE COULD NOT BE OPENED. TRY A JPG OR PNG.';URL.revokeObjectURL(url);};
+  im.src=url;
+}
+
+function move(e){
+  const x=e.clientX*dpr,y=e.clientY*dpr;
+  if(mouse.x>-1e3){mouse.vx=x-mouse.x;mouse.vy=y-mouse.y;}
+  mouse.x=x;mouse.y=y;
+}
+function leave(){mouse.x=mouse.y=-1e4;mouse.vx=mouse.vy=0;}
+cv.addEventListener('pointermove',move);
+cv.addEventListener('pointerdown',move);
+cv.addEventListener('pointerleave',leave);
+cv.addEventListener('pointercancel',leave);
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')leave();});
+cv.addEventListener('wheel',e=>{e.preventDefault();burst(Math.min(Math.abs(e.deltaY),100)*.06);},{passive:false});
+$('file').addEventListener('change',e=>load(e.target.files[0]));
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0]);});
+for(const id of ['detail','bg'])$(id).addEventListener('change',()=>build(false));
+$('burst').addEventListener('click',()=>burst(45));
+function openBar(o){
+  $('bar').classList.toggle('open',o);
+  $('gear').setAttribute('aria-expanded',o);
+}
+$('gear').addEventListener('click',()=>openBar(!$('bar').classList.contains('open')));
+addEventListener('keydown',e=>{if(e.key==='Escape')openBar(false);});
+cv.addEventListener('pointerdown',()=>openBar(false));
+function setMode(m){
+  mode=m;
+  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);
+}
+function setTint(hex){
+  tint=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  $('pick').value=hex;setMode('single');
+}
+$('modes').addEventListener('click',e=>{if(e.target.dataset.m)setMode(e.target.dataset.m);});
+$('sw').addEventListener('click',e=>{if(e.target.dataset.c)setTint(e.target.dataset.c);});
+$('pick').addEventListener('input',e=>setTint(e.target.value));
+addEventListener('resize',resize);
+resize();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
