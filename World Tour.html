@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rotating Letter World</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101010;
+      --white: #eeeee8;
+      --border: #595953;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+    }
+
+    #viewport:fullscreen {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    [hidden] { display: none !important; }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #show {
+      padding: 15px 22px 15px 24px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--white);
+      font: 500 14px/1.2 "DM Mono", "Courier New", monospace;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      transition: background .2s, color .2s, letter-spacing .25s;
+    }
+
+    #show:hover {
+      background: var(--white);
+      color: var(--bg);
+      letter-spacing: .25em;
+    }
+
+    button:focus-visible {
+      outline: 1px solid var(--white);
+      outline-offset: 5px;
+    }
+
+    #stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: var(--bg);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #stage.dragging { cursor: grabbing; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .reveal canvas {
+      animation: reveal .65s cubic-bezier(.22, .61, .36, 1) both;
+    }
+
+    @keyframes reveal {
+      from { opacity: 0; transform: scale(.985); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #show { transition: none; }
+      .reveal canvas { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="viewport">
+    <button id="show" type="button" aria-label="Show the rotating letter world">
+      Show
+    </button>
+
+    <button
+      id="stage"
+      type="button"
+      aria-label="Letter world. Drag or use arrow keys to rotate. Click or press Escape to return."
+      hidden
+    >
+      <canvas id="art" aria-hidden="true"></canvas>
+    </button>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const viewport = document.getElementById("viewport");
+      const showButton = document.getElementById("show");
+      const stage = document.getElementById("stage");
+      const canvas = document.getElementById("art");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+      if (!ctx) {
+        showButton.textContent = "Canvas unavailable";
+        showButton.disabled = true;
+        return;
+      }
+
+      const TAU = Math.PI * 2;
+      const RADIUS = 318;
+      const BG = "#101010";
+      const family = '"IBM Plex Sans", sans-serif';
+      const clamp = value => Math.max(0, Math.min(1, value));
+      const random = (min, max) => min + Math.random() * (max - min);
+
+      const alphabets = [
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+        "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïñòóôõöøùúûüýþÿŁłŒœŠšŽžƏə",
+        "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψωΆΈΉΊΌΎΏάέήίόύώΐΰ",
+        "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяІіЇїЄєҐґЎў",
+        "023579"
+      ];
+
+      function randomLetter() {
+        const roll = Math.random();
+        const index = roll < .30 ? 0 : roll < .49 ? 1 : roll < .72 ? 2 : roll < .97 ? 3 : 4;
+        const alphabet = alphabets[index];
+        return alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+
+      let letters = [];
+      const visible = [];
+      let phases = [0, 0, 0];
+
+      let width = 0, height = 0, scale = 1, dpr = 1;
+      let frame = 0, lastFrame = 0, lastDraw = -Infinity;
+      let startedAt = 0, nextShuffle = Infinity;
+
+      let yaw = 0, pitch = -.06;
+      let velocity = .17, manualUntil = 0;
+      let drag = null;
+
+      // Place the letters on the surface of a sphere.
+      function createWorld() {
+        const points = [];
+
+        for (let row = -13; row <= 13; row++) {
+          const y = row * 24.4 + random(-1.4, 1.4);
+          const ringRadius = Math.sqrt(Math.max(0, RADIUS ** 2 - y ** 2));
+          const count = Math.max(2, Math.round(4 * ringRadius / 17.5));
+
+          for (let column = 0; column < count; column++) {
+            const angle =
+              TAU * (column + (row & 1) * .25) / count + random(-.015, .015);
+
+            const size = random(22.5, 27.5);
+            const now = performance.now();
+
+            points.push({
+              x: ringRadius * Math.sin(angle),
+              y,
+              z: ringRadius * Math.cos(angle),
+              size,
+              letter: randomLetter(),
+              previous: "",
+              changedAt: -Infinity,
+              grain: Math.random(),
+              nextChange: now + random(900, 2800),
+              fonts: [400, 500, 600, 700].map(weight => `${weight} ${size}px ${family}`),
+              px: 0,
+              py: 0,
+              depth: 0
+            });
+          }
+        }
+
+        return points;
+      }
+
+      function draw(now) {
+        if (stage.hidden || !width || !height) return;
+
+        const still = reducedMotion.matches;
+        const time = still ? 0 : Math.max(0, (now - startedAt) / 1000);
+
+        ctx.setTransform(
+          dpr * scale, 0, 0, dpr * scale,
+          width * dpr / 2, height * dpr / 2
+        );
+
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = BG;
+        ctx.fillRect(-width / scale / 2, -height / scale / 2, width / scale, height / scale);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+
+        // Keep the changing alphabet from the original design.
+        if (!still && now >= nextShuffle) {
+          for (const point of letters) {
+            if (Math.random() < .45) {
+              point.previous = point.letter;
+              point.letter = randomLetter();
+              point.changedAt = now;
+            }
+          }
+          nextShuffle = now + 1500;
+        }
+
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+        visible.length = 0;
+
+        // Rotate around the vertical axis, with adjustable tilt.
+        for (const point of letters) {
+          const rotatedX = point.x * cy + point.z * sy;
+          const rotatedZ = -point.x * sy + point.z * cy;
+          const rotatedY = point.y * cp - rotatedZ * sp;
+          const depth = point.y * sp + rotatedZ * cp;
+
+          if (depth <= 1.5) continue;
+
+          point.px = rotatedX;
+          point.py = rotatedY;
+          point.depth = depth;
+          visible.push(point);
+        }
+
+        // Draw distant letters first.
+        visible.sort((a, b) => a.depth - b.depth);
+
+        for (const point of visible) {
+          const front = clamp(point.depth / RADIUS);
+          const amount = Math.pow(front, .48);
+
+          const nx = point.px / RADIUS;
+          const ny = point.py / RADIUS;
+
+          const field = .50
+            + .21 * Math.sin(6.2 * nx + 2.8 * ny + phases[0] + .44 * time)
+            + .17 * Math.cos(-3.4 * nx + 7.6 * ny + phases[1] - .35 * time)
+            + .13 * Math.sin(4.6 * nx - 9.1 * ny + phases[2] + .29 * time);
+
+          const energy = clamp((field - .32) / .57 + (point.grain - .5) * .3);
+          const shade = Math.round(Math.min(250, 136 + 103 * energy + 10 * amount));
+          const weight = energy < .28 ? 0 : energy < .52 ? 1 : energy < .74 ? 2 : 3;
+          const baseline = point.size * .31;
+
+          ctx.save();
+          ctx.translate(point.px, point.py);
+          ctx.scale(.26 + .74 * amount, 1);
+          ctx.font = point.fonts[weight];
+          ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade - 4})`;
+          ctx.globalAlpha = .23 + .77 * amount;
+
+          const mix = point.previous && !still
+            ? clamp((now - point.changedAt) / 280)
+            : 1;
+
+          if (mix < 1) {
+            ctx.globalAlpha *= 1 - mix;
+            ctx.fillText(point.previous, 0, baseline);
+            ctx.globalAlpha = (.23 + .77 * amount) * mix;
+          } else {
+            point.previous = "";
+          }
+
+          ctx.fillText(point.letter, 0, baseline);
+          ctx.restore();
+        }
+
+        ctx.globalAlpha = 1;
+      }
+
+      function fitCanvas() {
+        if (stage.hidden) return;
+
+        const bounds = stage.getBoundingClientRect();
+        width = bounds.width;
+        height = bounds.height;
+        if (!width || !height) return;
+
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        scale = Math.min(width * .91, height * .87, 800) / 660;
+
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        draw(performance.now());
+      }
+
+      function animate(now) {
+        frame = 0;
+        if (stage.hidden || document.hidden || reducedMotion.matches) return;
+
+        const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .05) : 0;
+        lastFrame = now;
+
+        if (!drag) {
+          const canSpin = now >= manualUntil || Math.abs(velocity) > .003;
+
+          if (canSpin) {
+            const targetSpeed = now >= manualUntil ? .17 : 0;
+            velocity += (targetSpeed - velocity) * (1 - Math.exp(-2.3 * dt));
+            yaw = (yaw + velocity * dt) % TAU;
+          }
+        }
+
+        if (now - lastDraw >= 31) {
+          draw(now);
+          lastDraw = now;
+        }
+
+        frame = requestAnimationFrame(animate);
+      }
+
+      function syncMotion() {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        lastFrame = 0;
+        lastDraw = -Infinity;
+
+        if (stage.hidden) return;
+        draw(performance.now());
+
+        if (!document.hidden && !reducedMotion.matches) {
+          frame = requestAnimationFrame(animate);
+        }
+      }
+
+      function enterFullscreen() {
+        const request = viewport.requestFullscreen || viewport.webkitRequestFullscreen;
+        const enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+        const active = document.fullscreenElement || document.webkitFullscreenElement;
+
+        if (enabled && request && !active) {
+          try {
+            const result = request.call(viewport);
+            if (result && result.catch) result.catch(() => {});
+          } catch (_) {}
+        }
+      }
+
+      function exitFullscreen() {
+        const active = document.fullscreenElement || document.webkitFullscreenElement;
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+
+        if (active === viewport && exit) {
+          try {
+            const result = exit.call(document);
+            if (result && result.catch) result.catch(() => {});
+          } catch (_) {}
+        }
+      }
+
+      function showWorld() {
+        showButton.hidden = true;
+        stage.hidden = false;
+        stage.classList.add("reveal");
+
+        letters = createWorld();
+        phases = phases.map(() => random(0, TAU));
+
+        startedAt = performance.now();
+        nextShuffle = startedAt + 1400;
+        yaw = 0;
+        pitch = -.06;
+        velocity = .17;
+        manualUntil = 0;
+        drag = null;
+
+        fitCanvas();
+        syncMotion();
+        stage.focus({ preventScroll: true });
+        enterFullscreen();
+      }
+
+      function hideWorld() {
+        if (stage.hidden) return;
+
+        cancelAnimationFrame(frame);
+        frame = 0;
+        drag = null;
+
+        stage.hidden = true;
+        stage.classList.remove("reveal", "dragging");
+        showButton.hidden = false;
+        showButton.focus({ preventScroll: true });
+        exitFullscreen();
+      }
+
+      showButton.addEventListener("click", showWorld);
+
+      stage.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || drag) return;
+
+        event.preventDefault();
+        stage.setPointerCapture(event.pointerId);
+        stage.classList.add("dragging");
+        velocity = 0;
+
+        drag = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          startX: event.clientX,
+          startY: event.clientY,
+          lastTime: performance.now(),
+          speed: 0,
+          moved: false
+        };
+      });
+
+      stage.addEventListener("pointermove", event => {
+        if (!drag || event.pointerId !== drag.id) return;
+
+        const distance = Math.hypot(
+          event.clientX - drag.startX,
+          event.clientY - drag.startY
+        );
+
+        if (distance > 5) drag.moved = true;
+
+        if (drag.moved) {
+          const now = performance.now();
+          const dx = event.clientX - drag.x;
+          const dy = event.clientY - drag.y;
+          const elapsed = Math.max((now - drag.lastTime) / 1000, .016);
+
+          yaw = (yaw - dx * .0085) % TAU;
+          pitch = Math.max(-.65, Math.min(.65, pitch - dy * .006));
+
+          const speed = -dx * .0085 / elapsed;
+          drag.speed = drag.speed * .55 + speed * .45;
+          drag.lastTime = now;
+
+          if (reducedMotion.matches) draw(now);
+        }
+
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+      });
+
+      function endDrag(event, cancelled = false) {
+        if (!drag || (event && event.pointerId !== drag.id)) return;
+
+        const moved = drag.moved;
+        const speed = drag.speed;
+        const now = performance.now();
+        const recent = now - drag.lastTime < 120;
+
+        drag = null;
+        stage.classList.remove("dragging");
+
+        if (!cancelled && !moved) {
+          hideWorld();
+          return;
+        }
+
+        velocity = !cancelled && recent && !reducedMotion.matches
+          ? Math.max(-2.5, Math.min(2.5, speed))
+          : 0;
+
+        manualUntil = now + 1100;
+      }
+
+      stage.addEventListener("pointerup", event => endDrag(event));
+      stage.addEventListener("pointercancel", event => endDrag(event, true));
+      stage.addEventListener("lostpointercapture", event => endDrag(event, true));
+
+      // Pointer clicks are handled above; keyboard activation is handled here.
+      stage.addEventListener("click", event => {
+        if (event.detail === 0) hideWorld();
+      });
+
+      stage.addEventListener("keydown", event => {
+        if (stage.hidden) return;
+
+        switch (event.key) {
+          case "ArrowLeft":  yaw += .16; break;
+          case "ArrowRight": yaw -= .16; break;
+          case "ArrowUp":    pitch = Math.min(.65, pitch + .1); break;
+          case "ArrowDown":  pitch = Math.max(-.65, pitch - .1); break;
+          default: return;
+        }
+
+        event.preventDefault();
+        velocity = 0;
+        manualUntil = performance.now() + 1800;
+        draw(performance.now());
+      });
+
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !stage.hidden) {
+          event.preventDefault();
+          hideWorld();
+        }
+      });
+
+      function fullscreenChanged() {
+        const active = document.fullscreenElement || document.webkitFullscreenElement;
+
+        if (stage.hidden) exitFullscreen();
+        else if (!active) hideWorld();
+        else fitCanvas();
+      }
+
+      document.addEventListener("fullscreenchange", fullscreenChanged);
+      document.addEventListener("webkitfullscreenchange", fullscreenChanged);
+      document.addEventListener("visibilitychange", syncMotion);
+      window.addEventListener("resize", fitCanvas);
+
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(fitCanvas).observe(viewport);
+      }
+
+      if (reducedMotion.addEventListener) {
+        reducedMotion.addEventListener("change", syncMotion);
+      } else {
+        reducedMotion.addListener(syncMotion);
+      }
+
+      if (document.fonts) {
+        const sample = alphabets.join("");
+        Promise.allSettled(
+          [400, 500, 600, 700].map(weight =>
+            document.fonts.load(`${weight} 24px ${family}`, sample)
+          )
+        ).then(fitCanvas);
+      }
+    })();
+  </script>
+</body>
+</html>
